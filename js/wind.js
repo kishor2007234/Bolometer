@@ -45,12 +45,21 @@ export class DesertWind {
       this.surgeTimer = 7.5;
       this.warningActive = false;
       this.surgeActive = false;
-    } else {
+    } else if (levelId === 3) {
       this.enabled = true;
       this.baseStrength = 72;
       this.angle = -0.18;
       this.targetAngle = -0.18;
       this.surgeTimer = 6.0;
+      this.warningActive = false;
+      this.surgeActive = false;
+    } else {
+      // Stage 4: Eroding Monolith — stronger shifting winds & tighter warning window
+      this.enabled = true;
+      this.baseStrength = 96;
+      this.angle = 0.42;
+      this.targetAngle = -0.35;
+      this.surgeTimer = 4.2;
       this.warningActive = false;
       this.surgeActive = false;
     }

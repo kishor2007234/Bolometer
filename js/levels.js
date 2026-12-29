@@ -160,4 +160,67 @@ export const LEVELS = [
       ],
     },
   },
+  {
+    id: 4,
+    name: 'Eroding Monolith',
+    ambientTemp: 306,
+    playerSpawn: { x: 500, y: 310 },
+    glyphs: [
+      { id: 'g1', symbol: '⊕', x: 130, y: 110, band: 0, baseOutput: 1.3, pulseAmp: 0.35, pulseSpeed: 2.6 },
+      { id: 'g2', symbol: '∇', x: 870, y: 110, band: 1, baseOutput: 1.3, pulseAmp: 0.32, pulseSpeed: 2.8 },
+      { id: 'g3', symbol: '⟁', x: 870, y: 510, band: 2, baseOutput: 1.35, pulseAmp: 0.38, pulseSpeed: 2.5 },
+      { id: 'g4', symbol: '✶', x: 130, y: 510, band: 1, baseOutput: 1.25, pulseAmp: 0.34, pulseSpeed: 2.9 },
+    ],
+    obstacles: [
+      { x: 260, y: 140, w: 36, h: 110, kind: 'obelisk' },
+      { x: 704, y: 140, w: 36, h: 110, kind: 'obelisk' },
+      { x: 260, y: 370, w: 36, h: 110, kind: 'obelisk' },
+      { x: 704, y: 370, w: 36, h: 110, kind: 'obelisk' },
+      { x: 472, y: 215, w: 56, h: 40, kind: 'wall' },
+      { x: 472, y: 365, w: 56, h: 40, kind: 'wall' },
+    ],
+    shutters: [
+      { x: 420, y: 92, w: 160, h: 22, axis: 'x', origin: 420, amp: 145, speed: 1.55 },
+      { x: 420, y: 506, w: 160, h: 22, axis: 'x', origin: 420, amp: -145, speed: 1.55 },
+      { x: 350, y: 270, w: 22, h: 80, axis: 'y', origin: 270, amp: 95, speed: 1.4 },
+    ],
+    platforms: [
+      { x: 440, y: 265, w: 120, h: 90 },
+      { x: 65, y: 55, w: 130, h: 115 },
+      { x: 805, y: 55, w: 130, h: 115 },
+      { x: 805, y: 450, w: 130, h: 115 },
+      { x: 65, y: 450, w: 130, h: 115 },
+    ],
+    chambers: [
+      { x: 42, y: 260, w: 108, h: 100, label: 'RIFT W' },
+      { x: 850, y: 260, w: 108, h: 100, label: 'RIFT E' },
+      { x: 448, y: 18, w: 104, h: 62, label: 'VENT N' },
+      { x: 448, y: 540, w: 104, h: 62, label: 'VENT S' },
+    ],
+    inscriptions: [
+      { x: 500, y: 188, text: 'EXTREME WIND · TIGHT WINDOWS' },
+      { x: 500, y: 442, text: 'PREVENT RAIL CONFLICTS' },
+    ],
+    heatSources: [
+      { x: 96, y: 310, r: 22, strength: 0.95 },
+      { x: 904, y: 310, r: 22, strength: 0.95 },
+      { x: 500, y: 49, r: 20, strength: 0.9 },
+      { x: 500, y: 571, r: 20, strength: 0.9 },
+    ],
+    network: {
+      nodes: [
+        { id: 'n1', x: 200, y: 310, label: 'W-EDGE' },
+        { id: 'n2', x: 800, y: 310, label: 'E-EDGE' },
+        { id: 'n3', x: 500, y: 145, label: 'N-APEX' },
+        { id: 'n4', x: 500, y: 475, label: 'S-APEX' },
+      ],
+      rails: [
+        { from: 'n1', to: 'n3' },
+        { from: 'n3', to: 'n2' },
+        { from: 'n2', to: 'n4' },
+        { from: 'n4', to: 'n1' },
+        { from: 'n3', to: 'n4' },
+      ],
+    },
+  },
 ];

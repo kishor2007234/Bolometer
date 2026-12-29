@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glyph Bolometer — Core Architecture</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD Telemetry Layer (active during PLAYING / PAUSED) -->
+    <header id="hud-top" class="hud hidden">
+      <div class="hud-card">
+        <span class="label">LEVEL</span>
+        <span id="hud-level" class="value">01 / 03</span>
+        <span id="hud-level-name" class="sub">Calibration</span>
+      </div>
+      <div class="hud-card">
+        <span class="label">GLYPHS LOCKED</span>
+        <span id="hud-locked" class="value accent-cyan">0 / 2</span>
+      </div>
+      <div class="hud-card">
+        <span class="label">TIMER</span>
+        <span id="hud-timer" class="value">00:00</span>
+      </div>
+      <div class="hud-card hud-actions">
+        <button id="btn-debug" class="chip" title="Toggle Debug Overlay (D)">DBG</button>
+        <button id="btn-pause" class="chip" title="Pause (P / Esc)">II</button>
+      </div>
+    </header>
+
+    <aside id="hud-bottom" class="hud hidden">
+      <div class="hud-card meter-card">
+        <div class="meter-header">
+          <span class="label">THERMAL FLUX</span>
+          <span id="hud-flux" class="mono">0.0 W/m²</span>
+        </div>
+        <div class="bar"><div id="bar-flux" class="bar-fill fill-amber"></div></div>
+      </div>
+
+      <div class="hud-card meter-card">
+        <div class="meter-header">
+          <span class="label">BOLOMETER CORE</span>
+          <span id="hud-temp" class="mono">295 K</span>
+        </div>
+        <div class="bar"><div id="bar-temp" class="bar-fill fill-coral"></div></div>
+      </div>
+
+      <div class="hud-card meter-card">
+        <div class="meter-header">
+          <span class="label">BAND TUNER</span>
+          <span id="hud-band" class="mono accent-cyan">BAND α</span>
+        </div>
+        <div class="band-pills">
+          <button data-band="0" class="band-pill active">α [1]</button>
+          <button data-band="1" class="band-pill">β [2]</button>
+          <button data-band="2" class="band-pill">γ [3]</button>
+        </div>
+      </div>
+
+      <div class="hud-card controls-hint">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Mouse</kbd> Aim</span>
+        <span><kbd>Space</kbd> Scan</span>
+        <span><kbd>1-3</kbd> Band</span>
+      </div>
+    </aside>
+
+    <!-- State Overlays -->
+    <section id="overlay-menu" class="overlay">
+      <div class="panel">
+        <p class="eyebrow">THERMAL GLYPH INSTRUMENT</p>
+        <h1>GLYPH BOLOMETER</h1>
+        <p class="desc">
+          Move your bolometer probe, tune to each glyph's spectral band, dodge thermal shadows,
+          and hold a steady scan lock without overheating the sensor core.
+        </p>
+        <div class="btn-row">
+          <button id="btn-start" class="btn primary">Start Calibration</button>
+        </div>
+        <div class="legend">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Aim Aperture</span>
+          <span><kbd>Space</kbd> / <kbd>LMB</kbd> Scan Lock</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Tune Band</span>
+          <span><kbd>P</kbd> Pause</span>
+          <span><kbd>D</kbd> Debug</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay-paused" class="overlay hidden">
+      <div class="panel compact">
+        <p class="eyebrow">SIMULATION HALTED</p>
+        <h2>PAUSED</h2>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn primary">Resume</button>
+          <button id="btn-restart" class="btn">Restart Level</button>
+          <button id="btn-menu" class="btn">Main Menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay-level-complete" class="overlay hidden">
+      <div class="panel compact">
+        <p class="eyebrow accent-cyan">CALIBRATION COMPLETE</p>
+        <h2 id="complete-title">STAGE CLEARED</h2>
+        <p id="complete-stats" class="desc">Time: 00:00 · Peak Temp: 310 K</p>
+        <div class="btn-row">
+          <button id="btn-next" class="btn primary">Next Stage</button>
+          <button id="btn-replay-stage" class="btn">Replay</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="overlay-game-over" class="overlay hidden">
+      <div class="panel compact">
+        <p class="eyebrow accent-coral">CORE OVERHEAT</p>
+        <h2>SENSOR TRIPPED</h2>
+        <p id="gameover-stats" class="desc">Thermal limit exceeded. Allow core cooling and retry.</p>
+        <div class="btn-row">
+          <button id="btn-retry" class="btn primary">Retry Stage</button>
+          <button id="btn-gameover-menu" class="btn">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

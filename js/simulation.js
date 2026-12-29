@@ -1,0 +1,147 @@
+import { clampCircleToWorld, resolveCircleAABB } from './collision.js';
+import { LEVELS, WORLD_WIDTH, WORLD_HEIGHT } from './levels.js';
+import { BolometerSensor } from './sensor.js';
+
+/**
+ * Core simulation module.
+ * Owns world entities, timing, movement, moving shutters, particles,
+ * sensor evaluation, and level win/loss triggers.
+ */
+export class Simulation {
+  constructor() {
+    this.width = WORLD_WIDTH;
+    this.height = WORLD_HEIGHT;
+    this.levelIndex = 0;
+    this.level = LEVELS[0];
+    this.elapsed = 0;
+    this.time = 0;
+    this.debug = false;
+
+    this.player = {
+      x: 160,
+      y: 310,
+      vx: 0,
+      vy: 0,
+      r: 18,
+      speed: 250,
+      aimAngle: 0,
+      scanning: false,
+    };
+
+    this.sensor = new BolometerSensor();
+    this.glyphs = [];
+    this.obstacles = [];
+    this.shutters = [];
+    this.particles = [];
+
+    this.loadLevel(0);
+  }
+
+  loadLevel(index) {
+    this.levelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
+    this.level = LEVELS[this.levelIndex];
+    this.elapsed = 0;
+
+    this.player.x = this.level.playerSpawn.x;
+    this.player.y = this.level.playerSpawn.y;
+    this.player.vx = 0;
+    this.player.vy = 0;
+    this.player.aimAngle = 0;
+    this.player.scanning = false;
+
+    this.sensor.reset(this.level.ambientTemp);
+
+    this.glyphs = this.level.glyphs.map((g, i) => ({
+      ...g,
+      r: 26,
+      phase: i * 1.4,
+      currentOutput: g.baseOutput,
+      lockProgress: 0,
+      locked: false,
+      lockFlash: 0,
+    }));
+
+    this.obstacles = this.level.obstacles.map((o) => ({ ...o }));
+    this.shutters = this.level.shutters.map((s) => ({ ...s }));
+    this.particles = [];
+  }
+
+  getAllOccluders() {
+    return this.shutters.length ? [...this.obstacles, ...this.shutters] : this.obstacles;
+  }
+
+  update(dt, input, aimWorld) {
+    this.time += dt;
+    this.elapsed += dt;
+
+    // 1. Move player
+    const move = input.getMoveVector();
+    const accel = 14;
+    this.player.vx += (move.x * this.player.speed - this.player.vx) * Math.min(1, accel * dt);
+    this.player.vy += (move.y * this.player.speed - this.player.vy) * Math.min(1, accel * dt);
+    this.player.x += this.player.vx * dt;
+    this.player.y += this.player.vy * dt;
+    this.player.scanning = input.isScanning();
+
+    if (aimWorld) {
+      this.player.aimAngle = Math.atan2(aimWorld.y - this.player.y, aimWorld.x - this.player.x);
+    } else if (Math.hypot(move.x, move.y) > 0.1) {
+      this.player.aimAngle = Math.atan2(move.y, move.x);
+    }
+
+    // 2. Update moving shutters
+    for (const s of this.shutters) {
+      const offset = Math.sin(this.time * s.speed) * s.amp;
+      if (s.axis === 'x') s.x = s.origin + offset;
+      else s.y = s.origin + offset;
+    }
+
+    // 3. Collision resolution against bounds, obstacles, and shutters
+    const occluders = this.getAllOccluders();
+    for (const rect of occluders) {
+      resolveCircleAABB(this.player, rect);
+    }
+    clampCircleToWorld(this.player, this.width, this.height);
+
+    // 4. Thermal glyph oscillation & lock flash decay
+    for (const g of this.glyphs) {
+      g.currentOutput = g.baseOutput + Math.sin(this.time * g.pulseSpeed + g.phase) * g.pulseAmp;
+      if (g.lockFlash > 0) g.lockFlash = Math.max(0, g.lockFlash - dt * 1.8);
+    }
+
+    // 5. Evaluate bolometer sensor
+    const { overheated, lockedTarget } = this.sensor.update(
+      dt,
+      this.player,
+      this.glyphs,
+      occluders,
+      this.player.scanning
+    );
+
+    // 6. Emit lightweight scan particles
+    if (this.player.scanning && lockedTarget && Math.random() < 0.65) {
+      const t = Math.random();
+      this.particles.push({
+        x: lockedTarget.x + (this.player.x - lockedTarget.x) * t + (Math.random() - 0.5) * 14,
+        y: lockedTarget.y + (this.player.y - lockedTarget.y) * t + (Math.random() - 0.5) * 14,
+        vx: (this.player.x - lockedTarget.x) * 0.6,
+        vy: (this.player.y - lockedTarget.y) * 0.6,
+        life: 0.45,
+        maxLife: 0.45,
+      });
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    const lockedCount = this.glyphs.filter((g) => g.locked).length;
+    const allLocked = lockedCount === this.glyphs.length;
+
+    return { overheated, allLocked, lockedCount, totalGlyphs: this.glyphs.length };
+  }
+}

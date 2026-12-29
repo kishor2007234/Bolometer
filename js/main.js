@@ -1,0 +1,166 @@
+import { GameStates, StateManager } from './stateManager.js';
+import { InputManager } from './input.js';
+import { Simulation } from './simulation.js';
+import { Renderer } from './renderer.js';
+import { BAND_META } from './sensor.js';
+import { LEVELS } from './levels.js';
+
+const canvas = document.getElementById('gameCanvas');
+const state = new StateManager(GameStates.MENU);
+const input = new InputManager(canvas);
+const sim = new Simulation();
+const renderer = new Renderer(canvas);
+
+// DOM references
+const ui = {
+  hudTop: document.getElementById('hud-top'),
+  hudBottom: document.getElementById('hud-bottom'),
+  level: document.getElementById('hud-level'),
+  levelName: document.getElementById('hud-level-name'),
+  locked: document.getElementById('hud-locked'),
+  timer: document.getElementById('hud-timer'),
+  flux: document.getElementById('hud-flux'),
+  barFlux: document.getElementById('bar-flux'),
+  temp: document.getElementById('hud-temp'),
+  barTemp: document.getElementById('bar-temp'),
+  band: document.getElementById('hud-band'),
+  bandPills: Array.from(document.querySelectorAll('.band-pill')),
+  btnDebug: document.getElementById('btn-debug'),
+  overlays: {
+    [GameStates.MENU]: document.getElementById('overlay-menu'),
+    [GameStates.PAUSED]: document.getElementById('overlay-paused'),
+    [GameStates.LEVEL_COMPLETE]: document.getElementById('overlay-level-complete'),
+    [GameStates.GAME_OVER]: document.getElementById('overlay-game-over'),
+  },
+  completeTitle: document.getElementById('complete-title'),
+  completeStats: document.getElementById('complete-stats'),
+  btnNext: document.getElementById('btn-next'),
+};
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function syncBandUI(index) {
+  sim.sensor.setBand(index);
+  ui.band.textContent = BAND_META[sim.sensor.band].label;
+  ui.bandPills.forEach((btn, i) => btn.classList.toggle('active', i === sim.sensor.band));
+}
+
+function syncOverlays(current) {
+  const inGame = current === GameStates.PLAYING || current === GameStates.PAUSED;
+  ui.hudTop.classList.toggle('hidden', !inGame);
+  ui.hudBottom.classList.toggle('hidden', !inGame);
+
+  Object.entries(ui.overlays).forEach(([key, el]) => {
+    el.classList.toggle('hidden', key !== current);
+  });
+}
+
+function updateHUD(status) {
+  const lvlNum = String(sim.level.id).padStart(2, '0');
+  const totalNum = String(LEVELS.length).padStart(2, '0');
+  ui.level.textContent = `${lvlNum} / ${totalNum}`;
+  ui.levelName.textContent = sim.level.name;
+  ui.locked.textContent = `${status.lockedCount} / ${status.totalGlyphs}`;
+  ui.timer.textContent = formatTime(sim.elapsed);
+
+  ui.flux.textContent = `${sim.sensor.flux.toFixed(1)} W/m²`;
+  ui.barFlux.style.width = `${Math.min(100, (sim.sensor.flux / 180) * 100)}%`;
+
+  const tempNorm = (sim.sensor.temperature - sim.sensor.ambientTemp) / (sim.sensor.maxTemp - sim.sensor.ambientTemp);
+  ui.temp.textContent = `${Math.round(sim.sensor.temperature)} K`;
+  ui.barTemp.style.width = `${Math.max(0, Math.min(100, tempNorm * 100))}%`;
+}
+
+// State transitions
+state.onChange((next) => {
+  syncOverlays(next);
+  if (next === GameStates.LEVEL_COMPLETE) {
+    const isLast = sim.levelIndex >= LEVELS.length - 1;
+    ui.completeTitle.textContent = isLast ? 'ALL STAGES CALIBRATED' : `STAGE ${sim.level.id} CLEARED`;
+    ui.completeStats.textContent = `Time: ${formatTime(sim.elapsed)} · Peak Core Temp: ${Math.round(sim.sensor.peakTemp)} K`;
+    ui.btnNext.textContent = isLast ? 'Play Again' : 'Next Stage';
+  }
+});
+
+// Input hooks
+input.actions.onPause = () => {
+  if (state.is(GameStates.PLAYING)) state.transition(GameStates.PAUSED);
+  else if (state.is(GameStates.PAUSED)) state.transition(GameStates.PLAYING);
+};
+
+input.actions.onDebug = () => {
+  sim.debug = !sim.debug;
+  ui.btnDebug.classList.toggle('active', sim.debug);
+};
+
+input.actions.onBandSelect = (band) => syncBandUI(band);
+
+// UI button wiring
+document.getElementById('btn-start').addEventListener('click', () => {
+  sim.loadLevel(0);
+  syncBandUI(0);
+  state.transition(GameStates.PLAYING);
+});
+document.getElementById('btn-pause').addEventListener('click', () => input.actions.onPause());
+document.getElementById('btn-debug').addEventListener('click', () => input.actions.onDebug());
+document.getElementById('btn-resume').addEventListener('click', () => state.transition(GameStates.PLAYING));
+document.getElementById('btn-restart').addEventListener('click', () => {
+  sim.loadLevel(sim.levelIndex);
+  state.transition(GameStates.PLAYING);
+});
+document.getElementById('btn-menu').addEventListener('click', () => state.transition(GameStates.MENU));
+document.getElementById('btn-next').addEventListener('click', () => {
+  const nextIdx = sim.levelIndex >= LEVELS.length - 1 ? 0 : sim.levelIndex + 1;
+  sim.loadLevel(nextIdx);
+  syncBandUI(0);
+  state.transition(GameStates.PLAYING);
+});
+document.getElementById('btn-replay-stage').addEventListener('click', () => {
+  sim.loadLevel(sim.levelIndex);
+  state.transition(GameStates.PLAYING);
+});
+document.getElementById('btn-retry').addEventListener('click', () => {
+  sim.loadLevel(sim.levelIndex);
+  state.transition(GameStates.PLAYING);
+});
+document.getElementById('btn-gameover-menu').addEventListener('click', () => state.transition(GameStates.MENU));
+
+ui.bandPills.forEach((btn) => {
+  btn.addEventListener('click', () => syncBandUI(Number(btn.dataset.band)));
+});
+
+// Resize handling
+const handleResize = () => renderer.resize(sim.width, sim.height);
+window.addEventListener('resize', handleResize);
+handleResize();
+syncOverlays(state.current);
+
+// Main animation loop
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (state.is(GameStates.PLAYING)) {
+    const aimWorld = input.pointer.active
+      ? renderer.screenToWorld(input.pointer.x, input.pointer.y)
+      : null;
+    const status = sim.update(dt, input, aimWorld);
+    updateHUD(status);
+
+    if (status.overheated) {
+      state.transition(GameStates.GAME_OVER);
+    } else if (status.allLocked) {
+      state.transition(GameStates.LEVEL_COMPLETE);
+    }
+  }
+
+  renderer.render(sim);
+  requestAnimationFrame(frame);
+}
+
+requestAnimationFrame(frame);

@@ -739,6 +739,28 @@ export class Renderer {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // Desert wind streaking sand grains & atmospheric erosion haze (inactive on Level 1)
+    if (sim.wind && sim.wind.enabled) {
+      const wSpeed = Math.hypot(sim.wind.currentVx, sim.wind.currentVy);
+      const nx = wSpeed > 0.01 ? sim.wind.currentVx / wSpeed : 1;
+      const ny = wSpeed > 0.01 ? sim.wind.currentVy / wSpeed : 0;
+
+      ctx.save();
+      ctx.fillStyle = `rgba(218, 168, 102, ${Math.min(0.11, sim.wind.gust * 0.09)})`;
+      ctx.fillRect(0, 0, sim.width, sim.height);
+
+      ctx.strokeStyle = 'rgba(246, 212, 152, 0.45)';
+      ctx.lineWidth = 1.2;
+      for (const g of sim.wind.grains) {
+        ctx.globalAlpha = g.alpha * Math.min(1, sim.wind.gust + 0.25);
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y);
+        ctx.lineTo(g.x + nx * g.len, g.y + ny * g.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawDebug(ctx, sim) {

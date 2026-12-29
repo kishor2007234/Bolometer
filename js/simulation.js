@@ -2,6 +2,7 @@ import { clampCircleToWorld, resolveCircleAABB } from './collision.js';
 import { LEVELS, WORLD_WIDTH, WORLD_HEIGHT } from './levels.js';
 import { BolometerSensor } from './sensor.js';
 import { BolometerNetwork } from './network.js';
+import { DesertWind } from './wind.js';
 
 /**
  * Core simulation module.
@@ -41,6 +42,7 @@ export class Simulation {
 
     this.sensor = new BolometerSensor();
     this.network = new BolometerNetwork();
+    this.wind = new DesertWind();
     this.glyphs = [];
     this.obstacles = [];
     this.shutters = [];
@@ -64,6 +66,7 @@ export class Simulation {
 
     this.sensor.reset(this.level.ambientTemp);
     this.network.loadFromLevel(this.level.network);
+    this.wind.configure(this.level.id);
 
     this.glyphs = this.level.glyphs.map((g, i) => ({
       ...g,
@@ -147,12 +150,14 @@ export class Simulation {
     }
     this.player.wasScanning = this.player.scanning;
 
-    // 2. Update moving shutters
+    // 2. Update moving shutters & desert wind
     for (const s of this.shutters) {
       const offset = Math.sin(this.time * s.speed) * s.amp;
       if (s.axis === 'x') s.x = s.origin + offset;
       else s.y = s.origin + offset;
     }
+    this.wind.update(dt, this.width, this.height);
+    this.wind.applyToPlayer(this.player, dt);
 
     // 3. Collision resolution against bounds, obstacles, shutters, and network nodes
     const occluders = this.getAllOccluders();

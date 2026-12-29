@@ -102,7 +102,7 @@ export const LEVELS = [
   },
   {
     id: 3,
-    name: 'Harmonic Array',
+    name: 'Thermal Alignment',
     ambientTemp: 302,
     playerSpawn: { x: 500, y: 310 },
     glyphs: [
@@ -131,21 +131,31 @@ export const LEVELS = [
     chambers: [
       { x: 60, y: 255, w: 120, h: 110, label: 'WEST VAULT' },
       { x: 820, y: 255, w: 120, h: 110, label: 'EAST VAULT' },
+      { x: 440, y: 20, w: 120, h: 72, label: 'NORTH HEARTH' },
+      { x: 440, y: 528, w: 120, h: 72, label: 'SOUTH HEARTH' },
     ],
     inscriptions: [
-      { x: 500, y: 175, text: 'λ · ∑ · ⊗ · ◈' },
-      { x: 500, y: 455, text: '𐎠𐎡𐎢 𐎣𐎤𐎥 𐎦𐎧' },
+      { x: 500, y: 175, text: 'BRANCHING RAIL · AVOID SAME CHARGE' },
+      { x: 500, y: 455, text: 'COORDINATE BEAMS · α · β · γ' },
     ],
     heatSources: [
       { x: 118, y: 310, r: 28, strength: 0.9 },
       { x: 882, y: 310, r: 28, strength: 0.9 },
+      { x: 500, y: 56, r: 24, strength: 0.85 },
+      { x: 500, y: 564, r: 24, strength: 0.85 },
     ],
     network: {
       nodes: [
-        { id: 'n1', x: 250, y: 310, label: 'WEST NODE' },
-        { id: 'n2', x: 750, y: 310, label: 'EAST NODE' },
+        { id: 'n1', x: 250, y: 310, label: 'WEST' },
+        { id: 'n2', x: 750, y: 310, label: 'EAST' },
+        { id: 'n3', x: 500, y: 155, label: 'NORTH' },
+        { id: 'n4', x: 500, y: 465, label: 'SOUTH' },
       ],
       rails: [
+        { from: 'n1', to: 'n3' },
+        { from: 'n3', to: 'n2' },
+        { from: 'n2', to: 'n4' },
+        { from: 'n4', to: 'n1' },
         { from: 'n1', to: 'n2' },
       ],
     },

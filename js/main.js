@@ -134,11 +134,20 @@ function updateHUD(status) {
   ui.barTemp.style.width = `${Math.max(0, Math.min(100, tempNorm * 100))}%`;
 }
 
-// Strict sequential level unlocking (0-indexed; initially only Level 1 unlocked)
+// Strict sequential level unlocking & persistent completion tracking
 const STORAGE_KEY = 'glyphBolometerUnlocked';
+const COMPLETED_KEY = 'glyphBolometerCompleted';
 let unlockedUpTo = Number(localStorage.getItem(STORAGE_KEY) || 0);
 if (Number.isNaN(unlockedUpTo) || unlockedUpTo < 0) unlockedUpTo = 0;
 unlockedUpTo = Math.min(unlockedUpTo, LEVELS.length - 1);
+
+let completedLevels = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(COMPLETED_KEY) || '[]');
+  if (Array.isArray(saved)) completedLevels = new Set(saved);
+} catch {
+  completedLevels = new Set();
+}
 
 const stageSelectEl = document.getElementById('stage-select');
 
@@ -148,10 +157,14 @@ function renderStageSelect() {
   LEVELS.forEach((lvl, idx) => {
     const btn = document.createElement('button');
     const unlocked = idx <= unlockedUpTo;
-    btn.className = `band-pill${unlocked ? '' : ' locked'}`;
+    const done = completedLevels.has(lvl.id);
+    btn.className = `band-pill${unlocked ? '' : ' locked'}${done ? ' active' : ''}`;
     btn.disabled = !unlocked;
-    btn.textContent = unlocked ? `${String(lvl.id).padStart(2, '0')} ${lvl.name}` : `🔒 ${String(lvl.id).padStart(2, '0')}`;
-    btn.title = unlocked ? `Play ${lvl.name}` : 'Complete previous stage to unlock';
+    const prefix = done ? '✓ ' : (unlocked ? '' : '🔒 ');
+    btn.textContent = unlocked
+      ? `${prefix}${String(lvl.id).padStart(2, '0')} ${lvl.name}`
+      : `${prefix}${String(lvl.id).padStart(2, '0')}`;
+    btn.title = unlocked ? (done ? `Completed — Replay ${lvl.name}` : `Play ${lvl.name}`) : 'Complete previous stage to unlock';
     if (unlocked) {
       btn.addEventListener('click', () => {
         sound.unlock();
@@ -171,6 +184,10 @@ state.onChange((next) => {
     renderStageSelect();
   }
   if (next === GameStates.LEVEL_COMPLETE) {
+    // Persist level completion
+    completedLevels.add(sim.level.id);
+    localStorage.setItem(COMPLETED_KEY, JSON.stringify([...completedLevels]));
+
     // Unlock ONLY the immediate next stage
     if (sim.levelIndex === unlockedUpTo && unlockedUpTo < LEVELS.length - 1) {
       unlockedUpTo += 1;

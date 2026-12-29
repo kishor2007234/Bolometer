@@ -61,6 +61,24 @@ export class BolometerNetwork {
     node.aimAngle = Math.atan2(targetY - node.y, targetX - node.x);
   }
 
+  adjustNodeCharge(nodeId, delta) {
+    const node = this.getNode(nodeId);
+    if (!node) return false;
+    node.charge = clamp(node.charge + delta, 0, 1.15);
+    return true;
+  }
+
+  getNetworkHealth() {
+    if (!this.nodes.length) return { valid: true, overloaded: false, activeCount: 0 };
+    const overloaded = this.nodes.some((n) => n.state === NodeStates.OVERLOADED);
+    const activeCount = this.nodes.filter((n) => n.state === NodeStates.ACTIVE).length;
+    return {
+      valid: !overloaded,
+      overloaded,
+      activeCount,
+    };
+  }
+
   _isInBeam(node, tx, ty) {
     const dx = tx - node.x;
     const dy = ty - node.y;

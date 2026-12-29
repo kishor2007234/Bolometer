@@ -313,6 +313,8 @@ export class Renderer {
       OVERLOADED: '#ff5b6e',
     };
 
+    const health = network.getNetworkHealth();
+
     // Conductive copper/stone rails linking paired nodes
     for (const rail of network.rails) {
       const a = network.getNode(rail.from);
@@ -329,8 +331,10 @@ export class Renderer {
       ctx.stroke();
 
       const activeFlow = Math.abs(rail.flow) > 0.08;
-      ctx.strokeStyle = activeFlow ? 'rgba(255, 194, 96, 0.65)' : 'rgba(182, 132, 78, 0.35)';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = health.overloaded
+        ? 'rgba(255, 91, 110, 0.78)'
+        : (activeFlow ? 'rgba(255, 194, 96, 0.68)' : 'rgba(182, 132, 78, 0.35)');
+      ctx.lineWidth = health.overloaded ? 4 : 3;
       ctx.stroke();
       ctx.restore();
     }
@@ -409,12 +413,27 @@ export class Renderer {
       ctx.fillStyle = color;
       ctx.fill();
 
-      // Node label & state micro-readout
+      // 4-pip charge level indicator above node
+      const pips = 4;
+      const filled = Math.round(Math.min(1, n.charge) * pips);
+      for (let i = 0; i < pips; i++) {
+        const px = n.x - 13.5 + i * 9;
+        const py = n.y - n.r - 12;
+        ctx.fillStyle = i < filled ? color : 'rgba(255,255,255,0.16)';
+        ctx.fillRect(px - 3, py - 2.5, 6, 5);
+      }
+
+      // Node label, charge percentage & state micro-readout
       ctx.font = '600 9px ui-monospace, monospace';
-      ctx.fillStyle = 'rgba(246, 224, 186, 0.85)';
+      ctx.fillStyle = n.state === 'OVERLOADED' ? '#ff5b6e' : 'rgba(246, 224, 186, 0.88)';
       ctx.textAlign = 'center';
+      const pct = Math.round(Math.min(115, n.charge * 100));
       const lockSuffix = n.alignedCount > 0 ? ` · ${n.alignedCount} HIT` : '';
-      ctx.fillText(`${n.label} · ${n.state}${lockSuffix}`, n.x, n.y + n.r + 16);
+      ctx.fillText(`${n.label} ${pct}% · ${n.state}${lockSuffix}`, n.x, n.y + n.r + 16);
+      if (isSelected) {
+        ctx.fillStyle = '#38e8d6';
+        ctx.fillText('[Q / E or Scroll: Charge]', n.x, n.y + n.r + 27);
+      }
       ctx.restore();
     }
   }

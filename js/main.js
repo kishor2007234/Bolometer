@@ -165,6 +165,31 @@ window.addEventListener('pointerup', () => {
   draggingNodeId = null;
 });
 
+// Strategic node charge adjustment: Q (discharge) / E (boost) or mouse wheel on selected node
+window.addEventListener('keydown', (e) => {
+  if (!state.is(GameStates.PLAYING)) return;
+  const selId = sim.network.selectedNodeId;
+  if (!selId) return;
+  if (e.code === 'KeyQ') {
+    sim.network.adjustNodeCharge(selId, -0.14);
+    const n = sim.network.getNode(selId);
+    if (n) sim.emitPulse(n.x, n.y, '#8ea4c0', 44, 0.28);
+  } else if (e.code === 'KeyE') {
+    sim.network.adjustNodeCharge(selId, 0.14);
+    const n = sim.network.getNode(selId);
+    if (n) sim.emitPulse(n.x, n.y, '#38e8d6', 50, 0.3);
+  }
+});
+
+canvas.addEventListener('wheel', (e) => {
+  if (!state.is(GameStates.PLAYING)) return;
+  const selId = sim.network.selectedNodeId;
+  if (!selId) return;
+  e.preventDefault();
+  const delta = e.deltaY < 0 ? 0.08 : -0.08;
+  sim.network.adjustNodeCharge(selId, delta);
+}, { passive: false });
+
 // Main animation loop
 let lastTime = performance.now();
 function frame(now) {

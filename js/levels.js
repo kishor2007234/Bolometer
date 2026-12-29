@@ -17,10 +17,28 @@ export const LEVELS = [
       { id: 'g2', symbol: '∆', x: 760, y: 420, band: 0, baseOutput: 1.05, pulseAmp: 0.2, pulseSpeed: 1.2 },
     ],
     obstacles: [
-      { x: 430, y: 330, w: 46, h: 150 },
-      { x: 640, y: 140, w: 46, h: 140 },
+      { x: 430, y: 330, w: 46, h: 150, kind: 'obelisk' },
+      { x: 640, y: 140, w: 46, h: 140, kind: 'obelisk' },
     ],
     shutters: [],
+    platforms: [
+      { x: 80, y: 220, w: 170, h: 180 },
+      { x: 445, y: 120, w: 150, h: 140 },
+      { x: 685, y: 345, w: 155, h: 150 },
+    ],
+    chambers: [
+      { x: 780, y: 60, w: 160, h: 135, label: 'NORTH ALCOVE' },
+      { x: 60, y: 455, w: 165, h: 115, label: 'WEST CRYPT' },
+    ],
+    inscriptions: [
+      { x: 290, y: 130, text: '𐎠𐎡𐎢 · ☉ · 𐎣𐎤' },
+      { x: 560, y: 520, text: '∆ 𐎧𐎨𐎩 𐎪𐎫' },
+      { x: 290, y: 490, text: '𐎭𐎮 · 𐎯𐎰' },
+    ],
+    heatSources: [
+      { x: 860, y: 120, r: 28, strength: 0.85 },
+      { x: 138, y: 515, r: 26, strength: 0.7 },
+    ],
   },
   {
     id: 2,
@@ -33,12 +51,31 @@ export const LEVELS = [
       { id: 'g3', symbol: 'Φ', x: 760, y: 480, band: 1, baseOutput: 1.1, pulseAmp: 0.3, pulseSpeed: 1.5 },
     ],
     obstacles: [
-      { x: 280, y: 240, w: 180, h: 42 },
-      { x: 580, y: 110, w: 44, h: 240 },
-      { x: 540, y: 420, w: 120, h: 42 },
+      { x: 280, y: 240, w: 180, h: 42, kind: 'wall' },
+      { x: 580, y: 110, w: 44, h: 240, kind: 'obelisk' },
+      { x: 540, y: 420, w: 120, h: 42, kind: 'wall' },
     ],
     shutters: [
       { x: 460, y: 250, w: 28, h: 120, axis: 'y', origin: 250, amp: 85, speed: 1.1 },
+    ],
+    platforms: [
+      { x: 65, y: 430, w: 135, h: 135 },
+      { x: 310, y: 80, w: 140, h: 120 },
+      { x: 770, y: 115, w: 145, h: 130 },
+      { x: 690, y: 410, w: 145, h: 140 },
+    ],
+    chambers: [
+      { x: 60, y: 55, w: 150, h: 140, label: 'SUN CHAMBER' },
+      { x: 830, y: 420, w: 130, h: 155, label: 'EMBERS' },
+    ],
+    inscriptions: [
+      { x: 180, y: 360, text: 'Ω 𐎠𐎡 𐎢𐎣' },
+      { x: 440, y: 540, text: '𐎦𐎧 · Ψ · 𐎨𐎩' },
+      { x: 700, y: 300, text: 'Φ 𐎬𐎭𐎮' },
+    ],
+    heatSources: [
+      { x: 130, y: 120, r: 30, strength: 0.9 },
+      { x: 895, y: 495, r: 26, strength: 0.75 },
     ],
   },
   {
@@ -53,14 +90,33 @@ export const LEVELS = [
       { id: 'g4', symbol: '◈', x: 150, y: 490, band: 2, baseOutput: 1.15, pulseAmp: 0.25, pulseSpeed: 1.8 },
     ],
     obstacles: [
-      { x: 320, y: 180, w: 38, h: 100 },
-      { x: 642, y: 180, w: 38, h: 100 },
-      { x: 320, y: 340, w: 38, h: 100 },
-      { x: 642, y: 340, w: 38, h: 100 },
+      { x: 320, y: 180, w: 38, h: 100, kind: 'obelisk' },
+      { x: 642, y: 180, w: 38, h: 100, kind: 'obelisk' },
+      { x: 320, y: 340, w: 38, h: 100, kind: 'obelisk' },
+      { x: 642, y: 340, w: 38, h: 100, kind: 'obelisk' },
     ],
     shutters: [
       { x: 420, y: 105, w: 160, h: 24, axis: 'x', origin: 420, amp: 120, speed: 1.25 },
       { x: 420, y: 490, w: 160, h: 24, axis: 'x', origin: 420, amp: -120, speed: 1.25 },
+    ],
+    platforms: [
+      { x: 420, y: 230, w: 160, h: 160 },
+      { x: 80, y: 65, w: 140, h: 130 },
+      { x: 780, y: 65, w: 140, h: 130 },
+      { x: 780, y: 425, w: 140, h: 130 },
+      { x: 80, y: 425, w: 140, h: 130 },
+    ],
+    chambers: [
+      { x: 60, y: 255, w: 120, h: 110, label: 'WEST VAULT' },
+      { x: 820, y: 255, w: 120, h: 110, label: 'EAST VAULT' },
+    ],
+    inscriptions: [
+      { x: 500, y: 175, text: 'λ · ∑ · ⊗ · ◈' },
+      { x: 500, y: 455, text: '𐎠𐎡𐎢 𐎣𐎤𐎥 𐎦𐎧' },
+    ],
+    heatSources: [
+      { x: 118, y: 310, r: 28, strength: 0.9 },
+      { x: 882, y: 310, r: 28, strength: 0.9 },
     ],
   },
 ];

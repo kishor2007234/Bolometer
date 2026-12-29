@@ -1,7 +1,10 @@
 import { BAND_META } from './sensor.js';
 
 /**
- * Canvas 2D renderer with DPR scaling and virtual-world framing.
+ * Canvas 2D renderer for the Sandstone Monolith Court.
+ * Features warm desert lighting, cast obelisk shadows, carved stone platforms,
+ * dark recessed chambers, mysterious floor inscriptions, hidden heat fissures,
+ * and drifting golden dust motes.
  */
 export class Renderer {
   constructor(canvas) {
@@ -10,6 +13,14 @@ export class Renderer {
     this.scale = 1;
     this.offsetX = 0;
     this.offsetY = 0;
+    this.dust = Array.from({ length: 34 }, () => ({
+      x: Math.random() * 1000,
+      y: Math.random() * 620,
+      r: 0.8 + Math.random() * 1.8,
+      speed: 8 + Math.random() * 16,
+      alpha: 0.14 + Math.random() * 0.28,
+      phase: Math.random() * Math.PI * 2,
+    }));
   }
 
   resize(worldW, worldH) {
@@ -40,67 +51,56 @@ export class Renderer {
     const cw = this.canvas.clientWidth;
     const ch = this.canvas.clientHeight;
 
-    ctx.fillStyle = '#070b12';
+    // Warm desert dusk outer frame
+    const bgGrad = ctx.createRadialGradient(cw * 0.22, ch * 0.12, 40, cw * 0.5, ch * 0.5, Math.max(cw, ch));
+    bgGrad.addColorStop(0, '#2a1d14');
+    bgGrad.addColorStop(0.55, '#17110d');
+    bgGrad.addColorStop(1, '#0b0807');
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, cw, ch);
 
     ctx.save();
     ctx.translate(this.offsetX, this.offsetY);
     ctx.scale(this.scale, this.scale);
 
-    // Arena background
-    ctx.fillStyle = '#0c1320';
-    ctx.fillRect(0, 0, sim.width, sim.height);
+    // 1. Sandstone court base & carved masonry grid
+    this._drawCourtFloor(ctx, sim);
 
-    // Thermal grid
-    ctx.strokeStyle = 'rgba(92, 130, 175, 0.08)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x <= sim.width; x += 50) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, sim.height);
-      ctx.stroke();
-    }
-    for (let y = 0; y <= sim.height; y += 50) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(sim.width, y);
-      ctx.stroke();
-    }
+    // 2. Dark recessed chambers
+    this._drawChambers(ctx, sim.level.chambers || []);
 
-    // World border
-    ctx.strokeStyle = 'rgba(56, 232, 214, 0.28)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(0, 0, sim.width, sim.height);
+    // 3. Hidden heat-source fissures inside chambers / shadows
+    this._drawHeatSources(ctx, sim.level.heatSources || [], sim.time);
 
-    // Sensor aperture cone
+    // 4. Carved stone platforms
+    this._drawPlatforms(ctx, sim.level.platforms || []);
+
+    // 5. Mysterious floor inscriptions
+    this._drawInscriptions(ctx, sim.level.inscriptions || [], sim.time);
+
+    // 6. Sensor aperture cone & rays
     this._drawAperture(ctx, sim);
-
-    // Occlusion rays (debug or subtle active)
     this._drawRays(ctx, sim);
 
-    // Obstacles & moving shutters
+    // 7. Directional desert sun shadows for obelisks, walls & shutters
+    this._drawShadows(ctx, sim.obstacles, sim.shutters);
+
+    // 8. Ancient obelisks & monolith walls
     for (const o of sim.obstacles) {
-      ctx.fillStyle = '#192334';
-      ctx.fillRect(o.x, o.y, o.w, o.h);
-      ctx.strokeStyle = 'rgba(148, 178, 212, 0.35)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(o.x, o.y, o.w, o.h);
+      this._drawObstacle(ctx, o);
     }
 
+    // 9. Moving bronze/stone shutters
     for (const s of sim.shutters) {
-      ctx.fillStyle = '#251d33';
-      ctx.fillRect(s.x, s.y, s.w, s.h);
-      ctx.strokeStyle = 'rgba(255, 174, 52, 0.55)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(s.x, s.y, s.w, s.h);
+      this._drawShutter(ctx, s);
     }
 
-    // Glyphs
+    // 10. Glyphs
     for (const g of sim.glyphs) {
       this._drawGlyph(ctx, g, sim.sensor.band);
     }
 
-    // Particles
+    // 11. Scan particles
     const bandColor = BAND_META[sim.sensor.band].color;
     for (const p of sim.particles) {
       const alpha = Math.max(0, p.life / p.maxLife);
@@ -112,15 +112,217 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
-    // Player bolometer probe
+    // 12. Player bolometer probe
     this._drawPlayer(ctx, sim.player, bandColor);
 
-    // Debug overlay
+    // 13. Drifting golden dust motes & warm sunlight haze
+    this._drawAtmosphere(ctx, sim);
+
+    // 14. Optional debug overlay
     if (sim.debug) {
       this._drawDebug(ctx, sim);
     }
 
     ctx.restore();
+  }
+
+  _drawCourtFloor(ctx, sim) {
+    // Base sandstone slab with warm sunlit upper-left gradient
+    const floorGrad = ctx.createLinearGradient(0, 0, sim.width, sim.height);
+    floorGrad.addColorStop(0, '#4f3825');
+    floorGrad.addColorStop(0.45, '#3b291b');
+    floorGrad.addColorStop(1, '#241810');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, 0, sim.width, sim.height);
+
+    // Carved flagstone tiling
+    const tileW = 80;
+    const tileH = 62;
+    ctx.strokeStyle = 'rgba(20, 12, 7, 0.42)';
+    ctx.lineWidth = 1.2;
+    for (let y = 0; y < sim.height; y += tileH) {
+      const rowOffset = (Math.floor(y / tileH) % 2) * (tileW * 0.5);
+      for (let x = -tileW; x < sim.width + tileW; x += tileW) {
+        ctx.strokeRect(x + rowOffset, y, tileW, tileH);
+        // Subtle sunlit top bevel on alternating slabs
+        ctx.fillStyle = ((x + y) % 160 === 0)
+          ? 'rgba(245, 194, 122, 0.045)'
+          : 'rgba(12, 7, 4, 0.05)';
+        ctx.fillRect(x + rowOffset + 1, y + 1, tileW - 2, tileH - 2);
+      }
+    }
+
+    // Outer carved court border
+    ctx.strokeStyle = 'rgba(222, 168, 96, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, sim.width - 4, sim.height - 4);
+    ctx.strokeStyle = 'rgba(255, 214, 148, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(10, 10, sim.width - 20, sim.height - 20);
+  }
+
+  _drawChambers(ctx, chambers) {
+    for (const c of chambers) {
+      ctx.save();
+      // Deep shadowed recess
+      const grad = ctx.createLinearGradient(c.x, c.y, c.x + c.w, c.y + c.h);
+      grad.addColorStop(0, '#0a0706');
+      grad.addColorStop(1, '#19100b');
+      ctx.fillStyle = grad;
+      ctx.fillRect(c.x, c.y, c.w, c.h);
+
+      // Thick inner carved rim
+      ctx.strokeStyle = 'rgba(210, 152, 86, 0.32)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(c.x, c.y, c.w, c.h);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(c.x + 4, c.y + 4, c.w - 8, c.h - 8);
+
+      if (c.label) {
+        ctx.fillStyle = 'rgba(214, 164, 102, 0.34)';
+        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(c.label, c.x + 10, c.y + 16);
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawHeatSources(ctx, sources, time) {
+    for (const hs of sources) {
+      const flicker = 0.88 + Math.sin(time * 3.8 + hs.x) * 0.12;
+      const r = hs.r * 2.4 * flicker;
+      const grad = ctx.createRadialGradient(hs.x, hs.y, 2, hs.x, hs.y, r);
+      grad.addColorStop(0, `rgba(255, 168, 66, ${0.42 * hs.strength})`);
+      grad.addColorStop(0.45, `rgba(232, 92, 34, ${0.18 * hs.strength})`);
+      grad.addColorStop(1, 'rgba(232, 92, 34, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(hs.x, hs.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Cracked ember core
+      ctx.strokeStyle = `rgba(255, 186, 86, ${0.5 * flicker})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(hs.x - 9, hs.y - 4);
+      ctx.lineTo(hs.x - 1, hs.y + 2);
+      ctx.lineTo(hs.x + 8, hs.y - 6);
+      ctx.moveTo(hs.x - 1, hs.y + 2);
+      ctx.lineTo(hs.x + 3, hs.y + 9);
+      ctx.stroke();
+    }
+  }
+
+  _drawPlatforms(ctx, platforms) {
+    for (const p of platforms) {
+      // Soft drop shadow
+      ctx.fillStyle = 'rgba(10, 6, 3, 0.42)';
+      ctx.fillRect(p.x + 8, p.y + 10, p.w, p.h);
+
+      // Raised sandstone dais
+      const grad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
+      grad.addColorStop(0, '#6a4c32');
+      grad.addColorStop(1, '#44301f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+
+      // Stepped inner frame
+      ctx.strokeStyle = 'rgba(250, 206, 138, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+
+      ctx.strokeStyle = 'rgba(26, 16, 10, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(p.x + 9, p.y + 9, p.w - 18, p.h - 18);
+    }
+  }
+
+  _drawInscriptions(ctx, inscriptions, time) {
+    const glow = 0.28 + Math.sin(time * 1.1) * 0.06;
+    ctx.save();
+    ctx.fillStyle = `rgba(242, 198, 128, ${glow})`;
+    ctx.font = '600 13px ui-serif, Georgia, serif';
+    ctx.textAlign = 'center';
+    for (const ins of inscriptions) {
+      ctx.fillText(ins.text, ins.x, ins.y);
+    }
+    ctx.restore();
+  }
+
+  _drawShadows(ctx, obstacles, shutters) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(10, 6, 3, 0.42)';
+    const sx = 24;
+    const sy = 20;
+    for (const o of [...obstacles, ...shutters]) {
+      ctx.beginPath();
+      ctx.moveTo(o.x + o.w, o.y);
+      ctx.lineTo(o.x + o.w + sx, o.y + sy);
+      ctx.lineTo(o.x + o.w + sx, o.y + o.h + sy);
+      ctx.lineTo(o.x + sx, o.y + o.h + sy);
+      ctx.lineTo(o.x, o.y + o.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  _drawObstacle(ctx, o) {
+    const grad = ctx.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h);
+    if (o.kind === 'obelisk') {
+      grad.addColorStop(0, '#8c643e');
+      grad.addColorStop(0.55, '#593d27');
+      grad.addColorStop(1, '#312115');
+    } else {
+      grad.addColorStop(0, '#735335');
+      grad.addColorStop(1, '#3c2a1b');
+    }
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+
+    // Sunlit top/left edge & dark bottom/right edge
+    ctx.strokeStyle = 'rgba(255, 214, 148, 0.48)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y + o.h);
+    ctx.lineTo(o.x, o.y);
+    ctx.lineTo(o.x + o.w, o.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(18, 10, 6, 0.72)';
+    ctx.beginPath();
+    ctx.moveTo(o.x + o.w, o.y);
+    ctx.lineTo(o.x + o.w, o.y + o.h);
+    ctx.lineTo(o.x, o.y + o.h);
+    ctx.stroke();
+
+    // Carved pyramidion cap detail for obelisks
+    if (o.kind === 'obelisk') {
+      const cx = o.x + o.w * 0.5;
+      const cy = o.y + o.h * 0.5;
+      ctx.strokeStyle = 'rgba(246, 198, 122, 0.36)';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(o.x + 6, o.y + 6, o.w - 12, o.h - 12);
+      ctx.beginPath();
+      ctx.moveTo(o.x + 6, o.y + 6);
+      ctx.lineTo(cx, cy - Math.min(18, o.h * 0.2));
+      ctx.lineTo(o.x + o.w - 6, o.y + 6);
+      ctx.stroke();
+    }
+  }
+
+  _drawShutter(ctx, s) {
+    const grad = ctx.createLinearGradient(s.x, s.y, s.x + s.w, s.y + s.h);
+    grad.addColorStop(0, '#4e3528');
+    grad.addColorStop(1, '#261816');
+    ctx.fillStyle = grad;
+    ctx.fillRect(s.x, s.y, s.w, s.h);
+    ctx.strokeStyle = 'rgba(255, 174, 52, 0.7)';
+    ctx.lineWidth = 1.8;
+    ctx.strokeRect(s.x, s.y, s.w, s.h);
   }
 
   _drawAperture(ctx, sim) {
@@ -135,12 +337,12 @@ export class Renderer {
     ctx.closePath();
 
     const grad = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, s.maxRange);
-    grad.addColorStop(0, p.scanning ? 'rgba(56, 232, 214, 0.24)' : 'rgba(56, 232, 214, 0.11)');
+    grad.addColorStop(0, p.scanning ? 'rgba(56, 232, 214, 0.24)' : 'rgba(255, 206, 138, 0.14)');
     grad.addColorStop(1, 'rgba(56, 232, 214, 0)');
     ctx.fillStyle = grad;
     ctx.fill();
 
-    ctx.strokeStyle = p.scanning ? bandColor : 'rgba(148, 178, 212, 0.22)';
+    ctx.strokeStyle = p.scanning ? bandColor : 'rgba(255, 214, 148, 0.25)';
     ctx.lineWidth = p.scanning ? 1.8 : 1;
     ctx.stroke();
     ctx.restore();
@@ -154,12 +356,12 @@ export class Renderer {
       ctx.moveTo(r.x1, r.y1);
       ctx.lineTo(r.x2, r.y2);
       if (r.occluded) {
-        ctx.strokeStyle = 'rgba(255, 91, 110, 0.28)';
+        ctx.strokeStyle = 'rgba(255, 91, 110, 0.32)';
         ctx.setLineDash([4, 6]);
       } else if (r.inCone && r.bandMatch) {
-        ctx.strokeStyle = 'rgba(56, 232, 214, 0.45)';
+        ctx.strokeStyle = 'rgba(56, 232, 214, 0.48)';
       } else {
-        ctx.strokeStyle = 'rgba(142, 164, 192, 0.16)';
+        ctx.strokeStyle = 'rgba(255, 214, 148, 0.16)';
       }
       ctx.lineWidth = 1.4;
       ctx.stroke();
@@ -175,7 +377,7 @@ export class Renderer {
     // Thermal aura
     const auraR = g.r * (2.6 * pulse);
     const grad = ctx.createRadialGradient(g.x, g.y, 4, g.x, g.y, auraR);
-    grad.addColorStop(0, g.locked ? 'rgba(56, 232, 214, 0.35)' : `${meta.color}44`);
+    grad.addColorStop(0, g.locked ? 'rgba(56, 232, 214, 0.38)' : `${meta.color}48`);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
@@ -185,7 +387,7 @@ export class Renderer {
     // Base disk
     ctx.beginPath();
     ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
-    ctx.fillStyle = g.locked ? 'rgba(56, 232, 214, 0.2)' : 'rgba(12, 19, 32, 0.92)';
+    ctx.fillStyle = g.locked ? 'rgba(22, 48, 46, 0.92)' : 'rgba(24, 16, 12, 0.92)';
     ctx.fill();
     ctx.strokeStyle = g.locked ? '#38e8d6' : meta.color;
     ctx.lineWidth = isMatch || g.locked ? 2.5 : 1.5;
@@ -209,7 +411,7 @@ export class Renderer {
 
     // Band label
     ctx.font = '600 10px ui-monospace, monospace';
-    ctx.fillStyle = g.locked ? '#38e8d6' : 'rgba(230, 238, 248, 0.72)';
+    ctx.fillStyle = g.locked ? '#38e8d6' : 'rgba(246, 224, 186, 0.8)';
     ctx.fillText(g.locked ? 'LOCKED' : `BAND ${meta.name}`, g.x, g.y + g.r + 16);
   }
 
@@ -218,16 +420,14 @@ export class Renderer {
     ctx.translate(player.x, player.y);
     ctx.rotate(player.aimAngle);
 
-    // Probe body
     ctx.beginPath();
     ctx.arc(0, 0, player.r, 0, Math.PI * 2);
-    ctx.fillStyle = '#0f1828';
+    ctx.fillStyle = '#1c1512';
     ctx.fill();
     ctx.strokeStyle = player.scanning ? '#ffffff' : bandColor;
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Aperture lens wedge
     ctx.beginPath();
     ctx.moveTo(player.r - 4, -7);
     ctx.lineTo(player.r + 8, 0);
@@ -239,6 +439,28 @@ export class Renderer {
     ctx.restore();
   }
 
+  _drawAtmosphere(ctx, sim) {
+    // Warm golden sunlight wash from upper-left
+    const sunGrad = ctx.createRadialGradient(80, 40, 20, 120, 80, 720);
+    sunGrad.addColorStop(0, 'rgba(255, 206, 128, 0.14)');
+    sunGrad.addColorStop(0.5, 'rgba(240, 162, 74, 0.05)');
+    sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.fillRect(0, 0, sim.width, sim.height);
+
+    // Drifting desert dust motes
+    ctx.fillStyle = '#f6d298';
+    for (const d of this.dust) {
+      const x = (d.x + sim.time * d.speed) % sim.width;
+      const y = (d.y + Math.sin(sim.time * 0.7 + d.phase) * 14 + sim.height) % sim.height;
+      ctx.globalAlpha = d.alpha;
+      ctx.beginPath();
+      ctx.arc(x, y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   _drawDebug(ctx, sim) {
     ctx.save();
     ctx.strokeStyle = '#38e8d6';
@@ -247,7 +469,7 @@ export class Renderer {
     ctx.arc(sim.player.x, sim.player.y, sim.player.r, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#e6eef8';
+    ctx.fillStyle = '#f8e6c8';
     ctx.font = '11px ui-monospace, monospace';
     ctx.fillText(
       `POS(${Math.round(sim.player.x)}, ${Math.round(sim.player.y)})  FLUX:${sim.sensor.flux.toFixed(1)}  TEMP:${sim.sensor.temperature.toFixed(1)}K`,

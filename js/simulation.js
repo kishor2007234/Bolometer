@@ -26,6 +26,16 @@ export class Simulation {
       speed: 250,
       aimAngle: 0,
       scanning: false,
+      wasScanning: false,
+    };
+
+    this.cursor = {
+      x: 320,
+      y: 310,
+      targetX: 320,
+      targetY: 310,
+      active: false,
+      hoverGlyph: null,
     };
 
     this.sensor = new BolometerSensor();
@@ -33,6 +43,7 @@ export class Simulation {
     this.obstacles = [];
     this.shutters = [];
     this.particles = [];
+    this.pulses = []; // Expanding obelisk-etching feedback rings
 
     this.loadLevel(0);
   }
@@ -64,6 +75,16 @@ export class Simulation {
     this.obstacles = this.level.obstacles.map((o) => ({ ...o }));
     this.shutters = this.level.shutters.map((s) => ({ ...s }));
     this.particles = [];
+    this.pulses = [];
+    this.cursor.x = this.player.x + 120;
+    this.cursor.y = this.player.y;
+    this.cursor.targetX = this.cursor.x;
+    this.cursor.targetY = this.cursor.y;
+    this.cursor.hoverGlyph = null;
+  }
+
+  emitPulse(x, y, color, maxRadius = 64, duration = 0.45) {
+    this.pulses.push({ x, y, color, maxRadius, life: duration, maxLife: duration });
   }
 
   getAllOccluders() {
@@ -84,10 +105,35 @@ export class Simulation {
     this.player.scanning = input.isScanning();
 
     if (aimWorld) {
-      this.player.aimAngle = Math.atan2(aimWorld.y - this.player.y, aimWorld.x - this.player.x);
+      this.cursor.active = true;
+      this.cursor.targetX = aimWorld.x;
+      this.cursor.targetY = aimWorld.y;
     } else if (Math.hypot(move.x, move.y) > 0.1) {
-      this.player.aimAngle = Math.atan2(move.y, move.x);
+      this.cursor.active = false;
+      this.cursor.targetX = this.player.x + move.x * 130;
+      this.cursor.targetY = this.player.y + move.y * 130;
     }
+
+    // Smooth cursor interpolation
+    const cursorLerp = Math.min(1, 14 * dt);
+    this.cursor.x += (this.cursor.targetX - this.cursor.x) * cursorLerp;
+    this.cursor.y += (this.cursor.targetY - this.cursor.y) * cursorLerp;
+    this.player.aimAngle = Math.atan2(this.cursor.y - this.player.y, this.cursor.x - this.player.x);
+
+    // Detect hovered glyph node for highlighting & reticle feedback
+    this.cursor.hoverGlyph = null;
+    for (const g of this.glyphs) {
+      if (Math.hypot(this.cursor.x - g.x, this.cursor.y - g.y) <= g.r + 22) {
+        this.cursor.hoverGlyph = g;
+        break;
+      }
+    }
+
+    // Emit feedback ring when scan engages
+    if (this.player.scanning && !this.player.wasScanning) {
+      this.emitPulse(this.player.x, this.player.y, '#38e8d6', 58, 0.38);
+    }
+    this.player.wasScanning = this.player.scanning;
 
     // 2. Update moving shutters
     for (const s of this.shutters) {
@@ -137,6 +183,18 @@ export class Simulation {
       p.y += p.vy * dt;
       p.life -= dt;
       if (p.life <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.pulses.length - 1; i >= 0; i--) {
+      this.pulses[i].life -= dt;
+      if (this.pulses[i].life <= 0) this.pulses.splice(i, 1);
+    }
+
+    // Flash pulse when a glyph completes locking
+    for (const g of this.glyphs) {
+      if (g.lockFlash > 0.92) {
+        this.emitPulse(g.x, g.y, '#38e8d6', 92, 0.55);
+      }
     }
 
     const lockedCount = this.glyphs.filter((g) => g.locked).length;

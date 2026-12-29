@@ -95,9 +95,23 @@ export class Renderer {
       this._drawShutter(ctx, s);
     }
 
-    // 10. Glyphs
+    // 10. Glyphs with interactive node highlighting
     for (const g of sim.glyphs) {
-      this._drawGlyph(ctx, g, sim.sensor.band);
+      this._drawGlyph(ctx, g, sim);
+    }
+
+    // 10b. Expanding obelisk-etching feedback pulses
+    for (const pulse of sim.pulses || []) {
+      const progress = 1 - pulse.life / pulse.maxLife;
+      const radius = 14 + (pulse.maxRadius - 14) * progress;
+      ctx.save();
+      ctx.strokeStyle = pulse.color;
+      ctx.globalAlpha = (1 - progress) * 0.72;
+      ctx.lineWidth = 2.2 - progress * 1.4;
+      ctx.beginPath();
+      ctx.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // 11. Scan particles
@@ -112,8 +126,9 @@ export class Renderer {
     }
     ctx.globalAlpha = 1;
 
-    // 12. Player bolometer probe
+    // 12. Player bolometer probe & smooth aiming reticle
     this._drawPlayer(ctx, sim.player, bandColor);
+    this._drawReticle(ctx, sim, bandColor);
 
     // 13. Drifting golden dust motes & warm sunlight haze
     this._drawAtmosphere(ctx, sim);
@@ -369,10 +384,31 @@ export class Renderer {
     }
   }
 
-  _drawGlyph(ctx, g, activeBand) {
+  _drawGlyph(ctx, g, sim) {
     const meta = BAND_META[g.band];
     const pulse = 1 + (g.currentOutput - g.baseOutput) * 0.28;
-    const isMatch = g.band === activeBand;
+    const isMatch = g.band === sim.sensor.band;
+    const isHovered = sim.cursor && sim.cursor.hoverGlyph === g;
+    const isActiveTarget = sim.sensor.activeTarget === g;
+
+    // Interactive etched corner brackets when hovered or targeted
+    if (isHovered || isActiveTarget) {
+      const br = g.r + 14 + Math.sin(sim.time * 6) * 2;
+      const len = 9;
+      ctx.save();
+      ctx.strokeStyle = isActiveTarget ? '#38e8d6' : meta.color;
+      ctx.lineWidth = 2;
+      for (const sx of [-1, 1]) {
+        for (const sy of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(g.x + sx * br, g.y + sy * (br - len));
+          ctx.lineTo(g.x + sx * br, g.y + sy * br);
+          ctx.lineTo(g.x + sx * (br - len), g.y + sy * br);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     // Thermal aura
     const auraR = g.r * (2.6 * pulse);
@@ -435,6 +471,62 @@ export class Renderer {
     ctx.closePath();
     ctx.fillStyle = bandColor;
     ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawReticle(ctx, sim, bandColor) {
+    if (!sim.cursor) return;
+    const { x, y, hoverGlyph } = sim.cursor;
+    const p = sim.player;
+
+    // Precision aiming guide line from probe to etched reticle
+    ctx.save();
+    ctx.strokeStyle = p.scanning ? bandColor : 'rgba(255, 214, 148, 0.3)';
+    ctx.lineWidth = p.scanning ? 1.5 : 1;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.moveTo(p.x + Math.cos(p.aimAngle) * (p.r + 10), p.y + Math.sin(p.aimAngle) * (p.r + 10));
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rotating obelisk-etching reticle ring
+    const r = p.scanning ? 14 : 18;
+    ctx.translate(x, y);
+    ctx.save();
+    ctx.rotate(sim.time * (p.scanning ? 2.4 : 0.6));
+    ctx.strokeStyle = hoverGlyph && hoverGlyph.band !== sim.sensor.band && !hoverGlyph.locked
+      ? '#ffae34'
+      : bandColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 0.38);
+    ctx.moveTo(Math.cos(Math.PI) * r, Math.sin(Math.PI) * r);
+    ctx.arc(0, 0, r, Math.PI, Math.PI * 1.38);
+    ctx.stroke();
+    ctx.restore();
+
+    // Center etched dot
+    ctx.fillStyle = bandColor;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Contextual status micro-label
+    let tag = '';
+    if (hoverGlyph) {
+      if (hoverGlyph.locked) tag = 'LOCKED';
+      else if (hoverGlyph.band !== sim.sensor.band) tag = `TUNE ${BAND_META[hoverGlyph.band].name}`;
+      else if (sim.sensor.activeTarget === hoverGlyph) tag = p.scanning ? 'SCANNING' : 'READY';
+      else tag = 'SHADOWED';
+    }
+    if (tag) {
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.fillStyle = tag === 'SHADOWED' ? '#ff5b6e' : (tag.startsWith('TUNE') ? '#ffae34' : bandColor);
+      ctx.textAlign = 'center';
+      ctx.fillText(tag, 0, r + 14);
+    }
 
     ctx.restore();
   }

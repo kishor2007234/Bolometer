@@ -47,6 +47,7 @@ function syncBandUI(index) {
   sim.sensor.setBand(index);
   ui.band.textContent = BAND_META[sim.sensor.band].label;
   ui.bandPills.forEach((btn, i) => btn.classList.toggle('active', i === sim.sensor.band));
+  sim.emitPulse(sim.player.x, sim.player.y, BAND_META[sim.sensor.band].color, 72, 0.42);
 }
 
 function syncOverlays(current) {

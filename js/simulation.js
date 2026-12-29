@@ -154,12 +154,30 @@ export class Simulation {
       else s.y = s.origin + offset;
     }
 
-    // 3. Collision resolution against bounds, obstacles, and shutters
+    // 3. Collision resolution against bounds, obstacles, shutters, and network nodes
     const occluders = this.getAllOccluders();
     for (const rect of occluders) {
       resolveCircleAABB(this.player, rect);
     }
     clampCircleToWorld(this.player, this.width, this.height);
+
+    // Keep network nodes clear of obstacles/bounds & collide player against node sockets
+    for (const node of this.network.nodes) {
+      for (const rect of occluders) {
+        resolveCircleAABB(node, rect);
+      }
+      clampCircleToWorld(node, this.width, this.height);
+
+      const dx = this.player.x - node.x;
+      const dy = this.player.y - node.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = this.player.r + node.r;
+      if (dist > 0.0001 && dist < minDist) {
+        const push = minDist - dist;
+        this.player.x += (dx / dist) * push;
+        this.player.y += (dy / dist) * push;
+      }
+    }
 
     // 4. Thermal glyph oscillation & lock flash decay
     for (const g of this.glyphs) {
@@ -175,7 +193,20 @@ export class Simulation {
       occluders,
       this.player.scanning
     );
+    const prevConflicts = new Set(this.network.rails.filter((r) => r.conflict).map((r) => `${r.from}-${r.to}`));
     this.network.update(dt, this.glyphs, this.heatSources, occluders, this.player);
+
+    // Immediate visual feedback when a new identical-charge conflict triggers on a rail
+    for (const rail of this.network.rails) {
+      const key = `${rail.from}-${rail.to}`;
+      if (rail.conflict && !prevConflicts.has(key)) {
+        const a = this.network.getNode(rail.from);
+        const b = this.network.getNode(rail.to);
+        if (a && b) {
+          this.emitPulse((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, '#ff5b6e', 78, 0.45);
+        }
+      }
+    }
 
     // 5b. Hidden heat source detection via player probe or network node beams
     for (const hs of this.heatSources) {

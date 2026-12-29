@@ -70,7 +70,7 @@ export class Renderer {
     this._drawChambers(ctx, sim.level.chambers || []);
 
     // 3. Hidden heat-source fissures inside chambers / shadows
-    this._drawHeatSources(ctx, sim.level.heatSources || [], sim.time);
+    this._drawHeatSources(ctx, sim.heatSources || [], sim.time);
 
     // 4. Carved stone platforms
     this._drawPlatforms(ctx, sim.level.platforms || []);
@@ -210,26 +210,60 @@ export class Renderer {
   _drawHeatSources(ctx, sources, time) {
     for (const hs of sources) {
       const flicker = 0.88 + Math.sin(time * 3.8 + hs.x) * 0.12;
-      const r = hs.r * 2.4 * flicker;
+      const reveal = hs.discovered ? 1 : Math.max(0.14, hs.revealProgress || 0);
+      const r = hs.r * (hs.discovered ? 2.6 : 1.7 + reveal * 0.8) * flicker;
+
+      // Ambient warm shimmer (faint when hidden, vibrant when mapped)
       const grad = ctx.createRadialGradient(hs.x, hs.y, 2, hs.x, hs.y, r);
-      grad.addColorStop(0, `rgba(255, 168, 66, ${0.42 * hs.strength})`);
-      grad.addColorStop(0.45, `rgba(232, 92, 34, ${0.18 * hs.strength})`);
+      grad.addColorStop(0, `rgba(255, 168, 66, ${(0.45 * hs.strength) * reveal})`);
+      grad.addColorStop(0.45, `rgba(232, 92, 34, ${(0.2 * hs.strength) * reveal})`);
       grad.addColorStop(1, 'rgba(232, 92, 34, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(hs.x, hs.y, r, 0, Math.PI * 2);
       ctx.fill();
 
-      // Cracked ember core
-      ctx.strokeStyle = `rgba(255, 186, 86, ${0.5 * flicker})`;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(hs.x - 9, hs.y - 4);
-      ctx.lineTo(hs.x - 1, hs.y + 2);
-      ctx.lineTo(hs.x + 8, hs.y - 6);
-      ctx.moveTo(hs.x - 1, hs.y + 2);
-      ctx.lineTo(hs.x + 3, hs.y + 9);
-      ctx.stroke();
+      // Detection / mapping ring
+      if (hs.revealProgress > 0 && !hs.discovered) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, hs.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hs.revealProgress);
+        ctx.strokeStyle = '#ffae34';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (hs.discovered) {
+        // Cracked ember core
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 198, 96, ${0.85 * flicker})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hs.x - 10, hs.y - 4);
+        ctx.lineTo(hs.x - 1, hs.y + 2);
+        ctx.lineTo(hs.x + 9, hs.y - 6);
+        ctx.moveTo(hs.x - 1, hs.y + 2);
+        ctx.lineTo(hs.x + 3, hs.y + 10);
+        ctx.stroke();
+
+        // Mapped location ring
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(255, 174, 52, 0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(hs.x, hs.y, hs.r + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Mapped label & intensity readout
+        const pct = Math.round((hs.detectedIntensity || hs.strength) * 100);
+        ctx.font = '600 9px ui-monospace, monospace';
+        ctx.fillStyle = '#ffd166';
+        ctx.textAlign = 'center';
+        ctx.fillText(`MAPPED · ${pct}%`, hs.x, hs.y + hs.r + 20);
+        ctx.restore();
+      }
     }
   }
 

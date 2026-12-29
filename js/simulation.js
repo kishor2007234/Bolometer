@@ -77,6 +77,15 @@ export class Simulation {
 
     this.obstacles = this.level.obstacles.map((o) => ({ ...o }));
     this.shutters = this.level.shutters.map((s) => ({ ...s }));
+    this.heatSources = (this.level.heatSources || []).map((hs, i) => ({
+      ...hs,
+      id: hs.id || `hs${i + 1}`,
+      detectionRange: hs.detectionRange || 260,
+      revealProgress: 0,
+      discovered: false,
+      detectedIntensity: 0,
+      detecting: false,
+    }));
     this.particles = [];
     this.pulses = [];
     this.cursor.x = this.player.x + 120;
@@ -166,7 +175,49 @@ export class Simulation {
       occluders,
       this.player.scanning
     );
-    this.network.update(dt, this.glyphs, this.level.heatSources || [], occluders, this.player);
+    this.network.update(dt, this.glyphs, this.heatSources, occluders, this.player);
+
+    // 5b. Hidden heat source detection via player probe or network node beams
+    for (const hs of this.heatSources) {
+      let bestIntensity = 0;
+
+      // Player probe cone check
+      const pdx = hs.x - this.player.x;
+      const pdy = hs.y - this.player.y;
+      const pDist = Math.hypot(pdx, pdy);
+      if (pDist <= hs.detectionRange) {
+        let pDiff = Math.atan2(pdy, pdx) - this.player.aimAngle;
+        while (pDiff > Math.PI) pDiff -= Math.PI * 2;
+        while (pDiff < -Math.PI) pDiff += Math.PI * 2;
+        if (Math.abs(pDiff) <= this.sensor.apertureHalfAngle + 0.1) {
+          const factor = 1 - pDist / hs.detectionRange;
+          bestIntensity = Math.max(bestIntensity, hs.strength * (0.45 + factor * 0.75));
+        }
+      }
+
+      // Network node directional beam check
+      for (const node of this.network.nodes) {
+        const ndx = hs.x - node.x;
+        const ndy = hs.y - node.y;
+        const nDist = Math.hypot(ndx, ndy);
+        if (nDist <= node.beamRange && this.network._isInBeam(node, hs.x, hs.y)) {
+          const factor = 1 - nDist / node.beamRange;
+          bestIntensity = Math.max(bestIntensity, hs.strength * (0.4 + factor * 0.7));
+        }
+      }
+
+      hs.detectedIntensity = bestIntensity;
+      hs.detecting = bestIntensity > 0.05;
+
+      if (!hs.discovered && hs.detecting) {
+        const revealRate = this.player.scanning ? 0.95 : 0.55;
+        hs.revealProgress = Math.min(1, hs.revealProgress + revealRate * bestIntensity * dt);
+        if (hs.revealProgress >= 1) {
+          hs.discovered = true;
+          this.emitPulse(hs.x, hs.y, '#ffae34', 86, 0.55);
+        }
+      }
+    }
 
     // 6. Emit lightweight scan particles
     if (this.player.scanning && lockedTarget && Math.random() < 0.65) {

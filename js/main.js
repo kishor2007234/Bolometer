@@ -133,16 +133,55 @@ function updateHUD(status) {
   ui.barTemp.style.width = `${Math.max(0, Math.min(100, tempNorm * 100))}%`;
 }
 
+// Strict sequential level unlocking (0-indexed; initially only Level 1 unlocked)
+const STORAGE_KEY = 'glyphBolometerUnlocked';
+let unlockedUpTo = Number(localStorage.getItem(STORAGE_KEY) || 0);
+if (Number.isNaN(unlockedUpTo) || unlockedUpTo < 0) unlockedUpTo = 0;
+unlockedUpTo = Math.min(unlockedUpTo, LEVELS.length - 1);
+
+const stageSelectEl = document.getElementById('stage-select');
+
+function renderStageSelect() {
+  if (!stageSelectEl) return;
+  stageSelectEl.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const btn = document.createElement('button');
+    const unlocked = idx <= unlockedUpTo;
+    btn.className = `band-pill${unlocked ? '' : ' locked'}`;
+    btn.disabled = !unlocked;
+    btn.textContent = unlocked ? `${String(lvl.id).padStart(2, '0')} ${lvl.name}` : `🔒 ${String(lvl.id).padStart(2, '0')}`;
+    btn.title = unlocked ? `Play ${lvl.name}` : 'Complete previous stage to unlock';
+    if (unlocked) {
+      btn.addEventListener('click', () => {
+        sound.unlock();
+        sim.loadLevel(idx);
+        syncBandUI(0);
+        state.transition(GameStates.PLAYING);
+      });
+    }
+    stageSelectEl.appendChild(btn);
+  });
+}
+
 // State transitions
 state.onChange((next) => {
   syncOverlays(next);
+  if (next === GameStates.MENU) {
+    renderStageSelect();
+  }
   if (next === GameStates.LEVEL_COMPLETE) {
+    // Unlock ONLY the immediate next stage
+    if (sim.levelIndex === unlockedUpTo && unlockedUpTo < LEVELS.length - 1) {
+      unlockedUpTo += 1;
+      localStorage.setItem(STORAGE_KEY, String(unlockedUpTo));
+    }
     const isLast = sim.levelIndex >= LEVELS.length - 1;
     ui.completeTitle.textContent = isLast ? 'ALL STAGES CALIBRATED' : `STAGE ${sim.level.id} CLEARED`;
     ui.completeStats.textContent = `Time: ${formatTime(sim.elapsed)} · Peak Core Temp: ${Math.round(sim.sensor.peakTemp)} K`;
     ui.btnNext.textContent = isLast ? 'Play Again' : 'Next Stage';
   }
 });
+renderStageSelect();
 
 // Input hooks
 input.actions.onPause = () => {

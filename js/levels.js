@@ -9,7 +9,7 @@ export const WORLD_HEIGHT = 620;
 export const LEVELS = [
   {
     id: 1,
-    name: 'Calibration',
+    name: 'Ancient Discovery',
     ambientTemp: 295,
     playerSpawn: { x: 160, y: 310 },
     glyphs: [
@@ -31,9 +31,9 @@ export const LEVELS = [
       { x: 60, y: 455, w: 165, h: 115, label: 'WEST CRYPT' },
     ],
     inscriptions: [
-      { x: 290, y: 130, text: '𐎠𐎡𐎢 · ☉ · 𐎣𐎤' },
-      { x: 560, y: 520, text: '∆ 𐎧𐎨𐎩 𐎪𐎫' },
-      { x: 290, y: 490, text: '𐎭𐎮 · 𐎯𐎰' },
+      { x: 290, y: 118, text: 'DRAG NODE TO AIM · SCAN CHAMBERS' },
+      { x: 560, y: 525, text: 'TAB SELECT · Q / E CHARGE RAIL' },
+      { x: 290, y: 495, text: 'HOLD SPACE / LMB TO LOCK ☉ ∆' },
     ],
     heatSources: [
       { x: 860, y: 120, r: 28, strength: 0.85 },

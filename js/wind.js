@@ -53,13 +53,22 @@ export class DesertWind {
       this.surgeTimer = 6.0;
       this.warningActive = false;
       this.surgeActive = false;
-    } else {
+    } else if (levelId === 4) {
       // Stage 4: Eroding Monolith — stronger shifting winds & tighter warning window
       this.enabled = true;
       this.baseStrength = 96;
       this.angle = 0.42;
       this.targetAngle = -0.35;
       this.surgeTimer = 4.2;
+      this.warningActive = false;
+      this.surgeActive = false;
+    } else {
+      // Stage 5: The Final Inscription — intense shifting desert storm
+      this.enabled = true;
+      this.baseStrength = 112;
+      this.angle = -0.6;
+      this.targetAngle = 0.55;
+      this.surgeTimer = 3.5;
       this.warningActive = false;
       this.surgeActive = false;
     }

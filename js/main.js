@@ -18,6 +18,11 @@ const ui = {
   level: document.getElementById('hud-level'),
   levelName: document.getElementById('hud-level-name'),
   locked: document.getElementById('hud-locked'),
+  mapped: document.getElementById('hud-mapped'),
+  bearing: document.getElementById('hud-bearing'),
+  rail: document.getElementById('hud-rail'),
+  wind: document.getElementById('hud-wind'),
+  nodes: document.getElementById('hud-nodes'),
   timer: document.getElementById('hud-timer'),
   flux: document.getElementById('hud-flux'),
   barFlux: document.getElementById('bar-flux'),
@@ -67,6 +72,54 @@ function updateHUD(status) {
   ui.levelName.textContent = sim.level.name;
   ui.locked.textContent = `${status.lockedCount} / ${status.totalGlyphs}`;
   ui.timer.textContent = formatTime(sim.elapsed);
+
+  // Mapped heat sources
+  const totalHeat = (sim.heatSources || []).length;
+  const mappedHeat = (sim.heatSources || []).filter((hs) => hs.discovered).length;
+  ui.mapped.textContent = `${mappedHeat} / ${totalHeat}`;
+
+  // Sensor direction bearing (0–359°)
+  const deg = Math.round(((sim.player.aimAngle * 180) / Math.PI + 360) % 360);
+  ui.bearing.textContent = `${String(deg).padStart(3, '0')}°`;
+
+  // Rail connection & conflict status
+  const health = sim.network.getNetworkHealth();
+  const hasConflict = sim.network.rails.some((r) => r.conflict);
+  if (hasConflict) {
+    ui.rail.textContent = 'CONFLICT';
+    ui.rail.className = 'value accent-coral';
+  } else if (health.overloaded) {
+    ui.rail.textContent = 'OVERLOAD';
+    ui.rail.className = 'value accent-coral';
+  } else {
+    ui.rail.textContent = 'VALID';
+    ui.rail.className = 'value accent-cyan';
+  }
+
+  // Wind intensity readout
+  if (!sim.wind.enabled) {
+    ui.wind.textContent = 'CALM';
+    ui.wind.className = 'value';
+  } else {
+    const speed = Math.round(Math.hypot(sim.wind.currentVx, sim.wind.currentVy));
+    if (sim.wind.surgeActive) {
+      ui.wind.textContent = `${speed} SURGE`;
+      ui.wind.className = 'value accent-coral';
+    } else if (sim.wind.warningActive) {
+      ui.wind.textContent = `${speed} WARN`;
+      ui.wind.className = 'value';
+    } else {
+      ui.wind.textContent = `${speed} kt`;
+      ui.wind.className = 'value';
+    }
+  }
+
+  // Compact node charge summary
+  if (sim.network.nodes.length) {
+    ui.nodes.textContent = sim.network.nodes
+      .map((n, i) => `${i === 0 ? 'A' : 'B'}: ${Math.round(Math.min(115, n.charge * 100))}%`)
+      .join(' · ');
+  }
 
   ui.flux.textContent = `${sim.sensor.flux.toFixed(1)} W/m²`;
   ui.barFlux.style.width = `${Math.min(100, (sim.sensor.flux / 180) * 100)}%`;

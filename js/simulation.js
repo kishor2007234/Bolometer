@@ -158,6 +158,7 @@ export class Simulation {
     }
     this.wind.update(dt, this.width, this.height);
     this.wind.applyToPlayer(this.player, dt);
+    this.wind.applyHazards(this.cursor, this.network.nodes, dt);
 
     // 3. Collision resolution against bounds, obstacles, shutters, and network nodes
     const occluders = this.getAllOccluders();

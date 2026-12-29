@@ -759,6 +759,23 @@ export class Renderer {
         ctx.lineTo(g.x + nx * g.len, g.y + ny * g.len);
         ctx.stroke();
       }
+
+      // Pre-gust visual warning & active surge banner
+      if (sim.wind.warningActive || sim.wind.surgeActive) {
+        ctx.globalAlpha = 0.92;
+        const label = sim.wind.surgeActive
+          ? '⚠ WIND SURGE — AIM & NODES DRIFTING'
+          : `▲ GUST INCOMING (${sim.wind.surgeTimer.toFixed(1)}s)`;
+        ctx.fillStyle = sim.wind.surgeActive ? 'rgba(255, 91, 110, 0.22)' : 'rgba(255, 174, 52, 0.2)';
+        ctx.fillRect(sim.width * 0.5 - 165, 14, 330, 26);
+        ctx.strokeStyle = sim.wind.surgeActive ? '#ff5b6e' : '#ffae34';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(sim.width * 0.5 - 165, 14, 330, 26);
+        ctx.fillStyle = sim.wind.surgeActive ? '#ff9aa6' : '#ffd166';
+        ctx.font = '700 11px ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, sim.width * 0.5, 31);
+      }
       ctx.restore();
     }
   }

@@ -13,6 +13,11 @@ export class DesertWind {
     this.currentVy = 0;
     this.gust = 0;
     this.time = 0;
+    this.surgeTimer = 9;     // Countdown to next strong gust
+    this.warningActive = false;
+    this.surgeActive = false;
+    this.surgeDuration = 0;
+    this.targetAngle = 0.12;
     this.grains = Array.from({ length: 65 }, () => ({
       x: Math.random() * 1000,
       y: Math.random() * 620,
@@ -30,14 +35,24 @@ export class DesertWind {
       this.currentVx = 0;
       this.currentVy = 0;
       this.gust = 0;
+      this.warningActive = false;
+      this.surgeActive = false;
     } else if (levelId === 2) {
       this.enabled = true;
-      this.baseStrength = 42;
+      this.baseStrength = 44;
       this.angle = 0.14;
+      this.targetAngle = 0.14;
+      this.surgeTimer = 7.5;
+      this.warningActive = false;
+      this.surgeActive = false;
     } else {
       this.enabled = true;
       this.baseStrength = 72;
       this.angle = -0.18;
+      this.targetAngle = -0.18;
+      this.surgeTimer = 6.0;
+      this.warningActive = false;
+      this.surgeActive = false;
     }
   }
 
@@ -47,19 +62,43 @@ export class DesertWind {
       this.currentVx = 0;
       this.currentVy = 0;
       this.gust = 0;
+      this.warningActive = false;
+      this.surgeActive = false;
       return;
     }
 
-    // Smooth pulsing desert gusts
-    this.gust = 0.55 + Math.sin(this.time * 0.65) * 0.35 + Math.sin(this.time * 1.9) * 0.1;
-    const speed = this.baseStrength * this.gust;
-    const shiftAngle = this.angle + Math.sin(this.time * 0.25) * 0.12;
+    // Wind surge & direction-change cycle
+    if (this.surgeActive) {
+      this.surgeDuration -= dt;
+      if (this.surgeDuration <= 0) {
+        this.surgeActive = false;
+        this.surgeTimer = 7.0 + Math.random() * 3.5;
+        // Shift wind direction for the next cycle
+        this.targetAngle = this.angle + (Math.random() > 0.5 ? 1 : -1) * (0.9 + Math.random() * 0.9);
+      }
+    } else {
+      this.surgeTimer -= dt;
+      this.warningActive = this.surgeTimer <= 2.2 && this.surgeTimer > 0;
+      if (this.surgeTimer <= 0) {
+        this.warningActive = false;
+        this.surgeActive = true;
+        this.surgeDuration = 2.6;
+      }
+    }
 
-    this.currentVx = Math.cos(shiftAngle) * speed;
-    this.currentVy = Math.sin(shiftAngle) * speed;
+    // Smoothly rotate wind heading toward targetAngle
+    this.angle += (this.targetAngle - this.angle) * Math.min(1, 0.8 * dt);
+
+    // Smooth pulsing desert gusts (+ strong surge spike)
+    const baseGust = 0.55 + Math.sin(this.time * 0.65) * 0.3 + Math.sin(this.time * 1.9) * 0.1;
+    this.gust = this.surgeActive ? baseGust + 0.95 : baseGust;
+    const speed = this.baseStrength * this.gust;
+
+    this.currentVx = Math.cos(this.angle) * speed;
+    this.currentVy = Math.sin(this.angle) * speed;
 
     // Move streaking sand grains
-    const grainScale = 5.2;
+    const grainScale = 5.4;
     for (const g of this.grains) {
       g.x += this.currentVx * grainScale * g.speedMult * dt;
       g.y += this.currentVy * grainScale * g.speedMult * dt;
@@ -74,5 +113,23 @@ export class DesertWind {
     if (!this.enabled) return;
     player.x += this.currentVx * dt;
     player.y += this.currentVy * dt;
+  }
+
+  /**
+   * Applies temporary aiming disturbance and slight node drift during active wind surges.
+   */
+  applyHazards(cursor, nodes, dt) {
+    if (!this.enabled || !this.surgeActive) return;
+
+    // Temporary aiming jitter on player's cursor reticle
+    cursor.x += Math.sin(this.time * 19) * 1.6;
+    cursor.y += Math.cos(this.time * 15) * 1.4;
+
+    // Gently deflect radiant sensor node alignment & position
+    for (const n of nodes) {
+      n.aimAngle += Math.sin(this.time * 1.7 + n.x) * 0.24 * dt;
+      n.x += this.currentVx * 0.08 * dt;
+      n.y += this.currentVy * 0.08 * dt;
+    }
   }
 }

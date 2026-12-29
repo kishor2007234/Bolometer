@@ -165,9 +165,25 @@ window.addEventListener('pointerup', () => {
   draggingNodeId = null;
 });
 
-// Strategic node charge adjustment: Q (discharge) / E (boost) or mouse wheel on selected node
+// Strategic node management: Tab (cycle node), Q (discharge), E (boost), R (restart level)
 window.addEventListener('keydown', (e) => {
   if (!state.is(GameStates.PLAYING)) return;
+
+  if (e.code === 'Tab') {
+    e.preventDefault();
+    if (!sim.network.nodes.length) return;
+    const idx = sim.network.nodes.findIndex((n) => n.id === sim.network.selectedNodeId);
+    const next = sim.network.nodes[(idx + 1) % sim.network.nodes.length];
+    sim.network.selectedNodeId = next.id;
+    sim.emitPulse(next.x, next.y, '#ffae34', 56, 0.35);
+    return;
+  }
+
+  if (e.code === 'KeyR') {
+    sim.loadLevel(sim.levelIndex);
+    return;
+  }
+
   const selId = sim.network.selectedNodeId;
   if (!selId) return;
   if (e.code === 'KeyQ') {

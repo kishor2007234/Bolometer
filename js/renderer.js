@@ -331,11 +331,27 @@ export class Renderer {
       ctx.stroke();
 
       const activeFlow = Math.abs(rail.flow) > 0.08;
-      ctx.strokeStyle = health.overloaded
-        ? 'rgba(255, 91, 110, 0.78)'
+      const isFault = health.overloaded || rail.conflict;
+      ctx.strokeStyle = isFault
+        ? 'rgba(255, 91, 110, 0.85)'
         : (activeFlow ? 'rgba(255, 194, 96, 0.68)' : 'rgba(182, 132, 78, 0.35)');
-      ctx.lineWidth = health.overloaded ? 4 : 3;
+      ctx.lineWidth = isFault ? 4 : 3;
+      if (rail.conflict) ctx.setLineDash([7, 6]);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Rail occupancy & conflict badge at midpoint
+      const mx = (a.x + b.x) * 0.5;
+      const my = (a.y + b.y) * 0.5 - 10;
+      const occ = network.getRailOccupancy(rail).length;
+      ctx.font = '600 9px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rail.conflict ? '#ff5b6e' : 'rgba(246, 224, 186, 0.68)';
+      ctx.fillText(
+        rail.conflict ? `CONFLICT: ${rail.conflictReason}` : `RAIL [${occ}/2]`,
+        mx,
+        my
+      );
       ctx.restore();
     }
 

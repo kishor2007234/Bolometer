@@ -44,7 +44,48 @@ export class BolometerNetwork {
       from: r.from,
       to: r.to,
       flow: 0,             // -1..1 direction & magnitude
+      occupants: [r.from, r.to],
+      conflict: false,     // True if two identically charged nodes share this rail
+      conflictReason: '',
     }));
+  }
+
+  /**
+   * Returns discrete charge tier (0..4) for identical-charge restriction checks.
+   */
+  getChargeTier(node) {
+    return Math.round(Math.min(1, node.charge) * 4);
+  }
+
+  /**
+   * Restriction: prevents two identically charged nodes (non-zero) from touching the same rail.
+   */
+  canShareRail(a, b) {
+    if (!a || !b) return true;
+    const tierA = this.getChargeTier(a);
+    const tierB = this.getChargeTier(b);
+    if (tierA === 0 && tierB === 0) return true;
+    return Math.abs(a.charge - b.charge) >= 0.12 || tierA !== tierB;
+  }
+
+  getRailOccupancy(rail) {
+    return rail.occupants.map((id) => this.getNode(id)).filter(Boolean);
+  }
+
+  getRailAt(x, y, maxDist = 14) {
+    for (const rail of this.rails) {
+      const a = this.getNode(rail.from);
+      const b = this.getNode(rail.to);
+      if (!a || !b) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const lenSq = dx * dx + dy * dy || 1;
+      const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / lenSq, 0, 1);
+      const px = a.x + t * dx;
+      const py = a.y + t * dy;
+      if (Math.hypot(x - px, y - py) <= maxDist) return rail;
+    }
+    return null;
   }
 
   getNode(id) {
@@ -137,11 +178,20 @@ export class BolometerNetwork {
       node.charge = clamp(node.charge + gain - decay, 0, 1.15);
     }
 
-    // 2. Transfer charge along connected two-node rails
+    // 2. Transfer charge & enforce identical-charge restriction along connected rails
     for (const rail of this.rails) {
       const a = this.getNode(rail.from);
       const b = this.getNode(rail.to);
       if (!a || !b) continue;
+
+      const allowed = this.canShareRail(a, b);
+      rail.conflict = !allowed;
+      rail.conflictReason = allowed ? '' : 'SAME CHARGE';
+
+      if (rail.conflict) {
+        rail.flow = 0;
+        continue;
+      }
 
       const diff = a.charge - b.charge;
       const transferRate = 0.45;

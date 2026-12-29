@@ -51,7 +51,7 @@ export const LEVELS = [
   },
   {
     id: 2,
-    name: 'Thermal Shadow',
+    name: 'Shifting Sands',
     ambientTemp: 298,
     playerSpawn: { x: 120, y: 500 },
     glyphs: [
@@ -76,23 +76,27 @@ export const LEVELS = [
     chambers: [
       { x: 60, y: 55, w: 150, h: 140, label: 'SUN CHAMBER' },
       { x: 830, y: 420, w: 130, h: 155, label: 'EMBERS' },
+      { x: 420, y: 500, w: 115, h: 95, label: 'SOUTH PIT' },
     ],
     inscriptions: [
-      { x: 180, y: 360, text: 'Ω 𐎠𐎡 𐎢𐎣' },
-      { x: 440, y: 540, text: '𐎦𐎧 · Ψ · 𐎨𐎩' },
-      { x: 700, y: 300, text: 'Φ 𐎬𐎭𐎮' },
+      { x: 180, y: 360, text: 'WATCH GUST WARNINGS · TIME YOUR LOCK' },
+      { x: 440, y: 485, text: 'THREE-NODE INTERCONNECTED RAIL' },
+      { x: 700, y: 300, text: 'Φ · BAND β · Ψ' },
     ],
     heatSources: [
       { x: 130, y: 120, r: 30, strength: 0.9 },
       { x: 895, y: 495, r: 26, strength: 0.75 },
+      { x: 478, y: 548, r: 24, strength: 0.8 },
     ],
     network: {
       nodes: [
         { id: 'n1', x: 240, y: 165, label: 'NODE A2' },
         { id: 'n2', x: 710, y: 260, label: 'NODE B2' },
+        { id: 'n3', x: 340, y: 480, label: 'NODE C2' },
       ],
       rails: [
         { from: 'n1', to: 'n2' },
+        { from: 'n2', to: 'n3' },
       ],
     },
   },

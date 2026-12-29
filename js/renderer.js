@@ -78,6 +78,9 @@ export class Renderer {
     // 5. Mysterious floor inscriptions
     this._drawInscriptions(ctx, sim.level.inscriptions || [], sim.time);
 
+    // 5b. Bolometer network rails & paired radiant sensor nodes
+    this._drawNetwork(ctx, sim.network);
+
     // 6. Sensor aperture cone & rays
     this._drawAperture(ctx, sim);
     this._drawRays(ctx, sim);
@@ -264,6 +267,90 @@ export class Renderer {
       ctx.fillText(ins.text, ins.x, ins.y);
     }
     ctx.restore();
+  }
+
+  _drawNetwork(ctx, network) {
+    if (!network || !network.nodes.length) return;
+
+    const stateColors = {
+      IDLE: '#7c6b5a',
+      CHARGING: '#ffae34',
+      ACTIVE: '#38e8d6',
+      OVERLOADED: '#ff5b6e',
+    };
+
+    // Conductive copper/stone rails linking paired nodes
+    for (const rail of network.rails) {
+      const a = network.getNode(rail.from);
+      const b = network.getNode(rail.to);
+      if (!a || !b) continue;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(28, 18, 12, 0.72)';
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+
+      const activeFlow = Math.abs(rail.flow) > 0.08;
+      ctx.strokeStyle = activeFlow ? 'rgba(255, 194, 96, 0.65)' : 'rgba(182, 132, 78, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Traveling thermal charge packets along rails
+    for (const p of network.pulses) {
+      const x = p.from.x + (p.to.x - p.from.x) * p.t;
+      const y = p.from.y + (p.to.y - p.from.y) * p.t;
+      ctx.save();
+      ctx.fillStyle = '#ffd166';
+      ctx.shadowColor = '#ffae34';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Paired radiant sensor nodes
+    for (const n of network.nodes) {
+      const color = stateColors[n.state] || '#7c6b5a';
+      ctx.save();
+
+      // Base stone socket
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r + 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#1b1410';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(222, 174, 112, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Charge arc
+      if (n.charge > 0.02) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r + 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, n.charge));
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+
+      // Inner crystal core
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, 7, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      // Node label & state micro-readout
+      ctx.font = '600 9px ui-monospace, monospace';
+      ctx.fillStyle = 'rgba(246, 224, 186, 0.8)';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${n.label} · ${n.state}`, n.x, n.y + n.r + 16);
+      ctx.restore();
+    }
   }
 
   _drawShadows(ctx, obstacles, shutters) {

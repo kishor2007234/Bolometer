@@ -39,6 +39,15 @@ export const LEVELS = [
       { x: 860, y: 120, r: 28, strength: 0.85 },
       { x: 138, y: 515, r: 26, strength: 0.7 },
     ],
+    network: {
+      nodes: [
+        { id: 'n1', x: 320, y: 210, label: 'NODE A1' },
+        { id: 'n2', x: 560, y: 390, label: 'NODE B1' },
+      ],
+      rails: [
+        { from: 'n1', to: 'n2' },
+      ],
+    },
   },
   {
     id: 2,
@@ -77,6 +86,15 @@ export const LEVELS = [
       { x: 130, y: 120, r: 30, strength: 0.9 },
       { x: 895, y: 495, r: 26, strength: 0.75 },
     ],
+    network: {
+      nodes: [
+        { id: 'n1', x: 240, y: 165, label: 'NODE A2' },
+        { id: 'n2', x: 710, y: 260, label: 'NODE B2' },
+      ],
+      rails: [
+        { from: 'n1', to: 'n2' },
+      ],
+    },
   },
   {
     id: 3,
@@ -118,5 +136,14 @@ export const LEVELS = [
       { x: 118, y: 310, r: 28, strength: 0.9 },
       { x: 882, y: 310, r: 28, strength: 0.9 },
     ],
+    network: {
+      nodes: [
+        { id: 'n1', x: 250, y: 310, label: 'WEST NODE' },
+        { id: 'n2', x: 750, y: 310, label: 'EAST NODE' },
+      ],
+      rails: [
+        { from: 'n1', to: 'n2' },
+      ],
+    },
   },
 ];

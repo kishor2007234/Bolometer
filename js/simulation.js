@@ -1,6 +1,7 @@
 import { clampCircleToWorld, resolveCircleAABB } from './collision.js';
 import { LEVELS, WORLD_WIDTH, WORLD_HEIGHT } from './levels.js';
 import { BolometerSensor } from './sensor.js';
+import { BolometerNetwork } from './network.js';
 
 /**
  * Core simulation module.
@@ -39,6 +40,7 @@ export class Simulation {
     };
 
     this.sensor = new BolometerSensor();
+    this.network = new BolometerNetwork();
     this.glyphs = [];
     this.obstacles = [];
     this.shutters = [];
@@ -61,6 +63,7 @@ export class Simulation {
     this.player.scanning = false;
 
     this.sensor.reset(this.level.ambientTemp);
+    this.network.loadFromLevel(this.level.network);
 
     this.glyphs = this.level.glyphs.map((g, i) => ({
       ...g,
@@ -155,7 +158,7 @@ export class Simulation {
       if (g.lockFlash > 0) g.lockFlash = Math.max(0, g.lockFlash - dt * 1.8);
     }
 
-    // 5. Evaluate bolometer sensor
+    // 5. Evaluate bolometer sensor & connected two-node network
     const { overheated, lockedTarget } = this.sensor.update(
       dt,
       this.player,
@@ -163,6 +166,7 @@ export class Simulation {
       occluders,
       this.player.scanning
     );
+    this.network.update(dt, this.glyphs, this.level.heatSources || [], occluders, this.player);
 
     // 6. Emit lightweight scan particles
     if (this.player.scanning && lockedTarget && Math.random() < 0.65) {

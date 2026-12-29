@@ -26,14 +26,19 @@ export class BolometerNetwork {
 
     if (!networkDef) return;
 
-    this.nodes = (networkDef.nodes || []).map((n) => ({
+    this.nodes = (networkDef.nodes || []).map((n, i) => ({
       ...n,
       r: n.r || 18,
       charge: 0,           // 0..1
       heatFlux: 0,         // Current radiant flux received
       state: NodeStates.IDLE,
+      aimAngle: n.aimAngle ?? (i === 0 ? 0 : Math.PI),
+      beamHalfAngle: 0.48, // ~55° directional cone
+      beamRange: 340,
+      alignedCount: 0,     // Number of heat sources inside beam
       pulseTimer: 0,
     }));
+    this.selectedNodeId = null;
 
     this.rails = (networkDef.rails || []).map((r) => ({
       from: r.from,
@@ -46,20 +51,45 @@ export class BolometerNetwork {
     return this.nodes.find((n) => n.id === id) || null;
   }
 
+  getNodeAt(x, y, pad = 16) {
+    return this.nodes.find((n) => Math.hypot(x - n.x, y - n.y) <= n.r + pad) || null;
+  }
+
+  aimNodeToward(nodeId, targetX, targetY) {
+    const node = this.getNode(nodeId);
+    if (!node) return;
+    node.aimAngle = Math.atan2(targetY - node.y, targetX - node.x);
+  }
+
+  _isInBeam(node, tx, ty) {
+    const dx = tx - node.x;
+    const dy = ty - node.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > node.beamRange) return false;
+    let diff = Math.atan2(dy, dx) - node.aimAngle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return Math.abs(diff) <= node.beamHalfAngle;
+  }
+
   update(dt, glyphs, heatSources, obstacles, player) {
-    // 1. Detect radiant heat at every network node
+    // 1. Detect radiant heat at every network node (directional beam alignment matters!)
     for (const node of this.nodes) {
       let flux = 0;
+      let aligned = 0;
 
       // Heat from active glyphs
       for (const g of glyphs) {
         const dx = g.x - node.x;
         const dy = g.y - node.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 340) continue;
+        if (dist > node.beamRange) continue;
         if (isLineOccluded(node.x, node.y, g.x, g.y, obstacles)) continue;
+        const inBeam = this._isInBeam(node, g.x, g.y);
+        if (inBeam) aligned += 1;
+        const alignFactor = inBeam ? 1.0 : 0.14;
         const falloff = Math.max(dist / 100, 0.7);
-        flux += (g.currentOutput * (g.locked ? 48 : 30)) / (falloff * falloff);
+        flux += ((g.currentOutput * (g.locked ? 56 : 36)) / (falloff * falloff)) * alignFactor;
       }
 
       // Heat from hidden court fissures / heat sources
@@ -67,11 +97,16 @@ export class BolometerNetwork {
         const dx = hs.x - node.x;
         const dy = hs.y - node.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 280) continue;
+        if (dist > node.beamRange) continue;
         if (isLineOccluded(node.x, node.y, hs.x, hs.y, obstacles)) continue;
+        const inBeam = this._isInBeam(node, hs.x, hs.y);
+        if (inBeam) aligned += 1;
+        const alignFactor = inBeam ? 1.0 : 0.1;
         const falloff = Math.max(dist / 90, 0.75);
-        flux += (hs.strength * 42) / (falloff * falloff);
+        flux += ((hs.strength * 58) / (falloff * falloff)) * alignFactor;
       }
+
+      node.alignedCount = aligned;
 
       // Direct boost when player actively scans near the node
       if (player.scanning && Math.hypot(player.x - node.x, player.y - node.y) <= 170) {

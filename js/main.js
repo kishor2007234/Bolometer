@@ -140,6 +140,31 @@ window.addEventListener('resize', handleResize);
 handleResize();
 syncOverlays(state.current);
 
+// Click & drag on a network node to rotate its directional radiant beam
+let draggingNodeId = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!state.is(GameStates.PLAYING) || e.button !== 0) return;
+  const rect = canvas.getBoundingClientRect();
+  const world = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+  const hit = sim.network.getNodeAt(world.x, world.y, 18);
+  if (hit) {
+    draggingNodeId = hit.id;
+    sim.network.selectedNodeId = hit.id;
+    sim.emitPulse(hit.x, hit.y, '#ffae34', 52, 0.35);
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!draggingNodeId || !state.is(GameStates.PLAYING)) return;
+  const rect = canvas.getBoundingClientRect();
+  const world = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+  sim.network.aimNodeToward(draggingNodeId, world.x, world.y);
+});
+
+window.addEventListener('pointerup', () => {
+  draggingNodeId = null;
+});
+
 // Main animation loop
 let lastTime = performance.now();
 function frame(now) {

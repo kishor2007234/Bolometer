@@ -315,9 +315,27 @@ export class Renderer {
       ctx.restore();
     }
 
-    // Paired radiant sensor nodes
+    // Paired radiant sensor nodes & directional beams
     for (const n of network.nodes) {
       const color = stateColors[n.state] || '#7c6b5a';
+      const isSelected = network.selectedNodeId === n.id;
+
+      // Directional beam cone
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(n.x, n.y);
+      ctx.arc(n.x, n.y, n.beamRange, n.aimAngle - n.beamHalfAngle, n.aimAngle + n.beamHalfAngle);
+      ctx.closePath();
+      const beamGrad = ctx.createRadialGradient(n.x, n.y, 10, n.x, n.y, n.beamRange);
+      beamGrad.addColorStop(0, n.alignedCount > 0 ? `${color}40` : `${color}22`);
+      beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fill();
+      ctx.strokeStyle = isSelected ? '#ffffff' : `${color}55`;
+      ctx.lineWidth = isSelected ? 1.6 : 1;
+      ctx.stroke();
+      ctx.restore();
+
       ctx.save();
 
       // Base stone socket
@@ -325,9 +343,22 @@ export class Renderer {
       ctx.arc(n.x, n.y, n.r + 4, 0, Math.PI * 2);
       ctx.fillStyle = '#1b1410';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(222, 174, 112, 0.35)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isSelected ? '#38e8d6' : 'rgba(222, 174, 112, 0.35)';
+      ctx.lineWidth = isSelected ? 2.4 : 1.5;
       ctx.stroke();
+
+      // Rotating aim vane pointer on node
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.rotate(n.aimAngle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(n.r - 1, -5);
+      ctx.lineTo(n.r + 9, 0);
+      ctx.lineTo(n.r - 1, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
 
       // Charge arc
       if (n.charge > 0.02) {
@@ -346,9 +377,10 @@ export class Renderer {
 
       // Node label & state micro-readout
       ctx.font = '600 9px ui-monospace, monospace';
-      ctx.fillStyle = 'rgba(246, 224, 186, 0.8)';
+      ctx.fillStyle = 'rgba(246, 224, 186, 0.85)';
       ctx.textAlign = 'center';
-      ctx.fillText(`${n.label} · ${n.state}`, n.x, n.y + n.r + 16);
+      const lockSuffix = n.alignedCount > 0 ? ` · ${n.alignedCount} HIT` : '';
+      ctx.fillText(`${n.label} · ${n.state}${lockSuffix}`, n.x, n.y + n.r + 16);
       ctx.restore();
     }
   }

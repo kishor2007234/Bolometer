@@ -17,6 +17,8 @@ export class Simulation {
     this.level = LEVELS[0];
     this.elapsed = 0;
     this.time = 0;
+    this.conflictTimer = 0;
+    this.failureReason = '';
     this.debug = false;
 
     this.player = {
@@ -56,6 +58,8 @@ export class Simulation {
     this.levelIndex = Math.max(0, Math.min(index, LEVELS.length - 1));
     this.level = LEVELS[this.levelIndex];
     this.elapsed = 0;
+    this.conflictTimer = 0;
+    this.failureReason = '';
 
     this.player.x = this.level.playerSpawn.x;
     this.player.y = this.level.playerSpawn.y;
@@ -293,8 +297,44 @@ export class Simulation {
     }
 
     const lockedCount = this.glyphs.filter((g) => g.locked).length;
-    const allLocked = lockedCount === this.glyphs.length;
+    const allGlyphsLocked = lockedCount === this.glyphs.length;
+    const totalHeatSources = this.heatSources.length;
+    const mappedHeatSources = this.heatSources.filter((hs) => hs.discovered).length;
+    const allHeatMapped = totalHeatSources === 0 || mappedHeatSources === totalHeatSources;
 
-    return { overheated, allLocked, lockedCount, totalGlyphs: this.glyphs.length };
+    const health = this.network.getNetworkHealth();
+    const hasRailConflict = this.network.rails.some((r) => r.conflict);
+    const networkValid = health.valid && !hasRailConflict;
+
+    // Sustained rail conflict / overload triggers failure after 3.5s
+    if (!networkValid) {
+      this.conflictTimer += dt;
+    } else {
+      this.conflictTimer = Math.max(0, this.conflictTimer - dt * 1.5);
+    }
+
+    let failed = false;
+    if (overheated) {
+      failed = true;
+      this.failureReason = 'Bolometer core overheated. Allow cooling between scans.';
+    } else if (this.conflictTimer >= 3.5) {
+      failed = true;
+      this.failureReason = hasRailConflict
+        ? 'Sustained identical-charge rail conflict. Rebalance nodes with Q / E.'
+        : 'Bolometer node remained overloaded beyond safety threshold.';
+    }
+
+    const allLocked = allGlyphsLocked && allHeatMapped && networkValid;
+
+    return {
+      overheated: failed,
+      allLocked,
+      lockedCount,
+      totalGlyphs: this.glyphs.length,
+      mappedHeatSources,
+      totalHeatSources,
+      networkValid,
+      failureReason: this.failureReason,
+    };
   }
 }

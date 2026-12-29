@@ -42,6 +42,7 @@ const ui = {
   },
   completeTitle: document.getElementById('complete-title'),
   completeStats: document.getElementById('complete-stats'),
+  gameoverStats: document.getElementById('gameover-stats'),
   btnNext: document.getElementById('btn-next'),
 };
 
@@ -318,6 +319,9 @@ function frame(now) {
     updateHUD(status);
 
     if (status.overheated) {
+      if (ui.gameoverStats && status.failureReason) {
+        ui.gameoverStats.textContent = status.failureReason;
+      }
       state.transition(GameStates.GAME_OVER);
     } else if (status.allLocked) {
       state.transition(GameStates.LEVEL_COMPLETE);

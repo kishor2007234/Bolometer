@@ -210,6 +210,7 @@ export class Simulation {
         const b = this.network.getNode(rail.to);
         if (a && b) {
           this.emitPulse((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, '#ff5b6e', 78, 0.45);
+          this.sound?.playConflict();
         }
       }
     }
@@ -252,6 +253,7 @@ export class Simulation {
         if (hs.revealProgress >= 1) {
           hs.discovered = true;
           this.emitPulse(hs.x, hs.y, '#ffae34', 86, 0.55);
+          this.sound?.playHeatMapped();
         }
       }
     }
@@ -286,6 +288,7 @@ export class Simulation {
     for (const g of this.glyphs) {
       if (g.lockFlash > 0.92) {
         this.emitPulse(g.x, g.y, '#38e8d6', 92, 0.55);
+        this.sound?.playGlyphLocked();
       }
     }
 

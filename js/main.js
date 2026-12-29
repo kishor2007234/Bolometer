@@ -4,12 +4,15 @@ import { Simulation } from './simulation.js';
 import { Renderer } from './renderer.js';
 import { BAND_META } from './sensor.js';
 import { LEVELS } from './levels.js';
+import { SoundEngine } from './audio.js';
 
 const canvas = document.getElementById('gameCanvas');
 const state = new StateManager(GameStates.MENU);
 const input = new InputManager(canvas);
 const sim = new Simulation();
 const renderer = new Renderer(canvas);
+const sound = new SoundEngine();
+sim.sound = sound;
 
 // DOM references
 const ui = {
@@ -53,6 +56,7 @@ function syncBandUI(index) {
   ui.band.textContent = BAND_META[sim.sensor.band].label;
   ui.bandPills.forEach((btn, i) => btn.classList.toggle('active', i === sim.sensor.band));
   sim.emitPulse(sim.player.x, sim.player.y, BAND_META[sim.sensor.band].color, 72, 0.42);
+  sound.playBandSwitch(index);
 }
 
 function syncOverlays(current) {
@@ -155,6 +159,7 @@ input.actions.onBandSelect = (band) => syncBandUI(band);
 
 // UI button wiring
 document.getElementById('btn-start').addEventListener('click', () => {
+  sound.unlock();
   sim.loadLevel(0);
   syncBandUI(0);
   state.transition(GameStates.PLAYING);
@@ -270,6 +275,7 @@ function frame(now) {
       ? renderer.screenToWorld(input.pointer.x, input.pointer.y)
       : null;
     const status = sim.update(dt, input, aimWorld);
+    sound.updateWind(sim.wind);
     updateHUD(status);
 
     if (status.overheated) {
